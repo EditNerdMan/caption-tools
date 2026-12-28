@@ -8,6 +8,7 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 @media(max-width:480px){#diff-report{padding:12px;font-size:15px}#diff-actions button{flex:1 1 auto}#compare{overflow-wrap:anywhere}}
 @media(forced-colors:active){#compare :focus-visible{outline:3px solid Highlight}}
 #diff-steps[hidden]{display:none}#diff-steps{gap:8px}#diff-position{flex-basis:100%;font-weight:600}#diff-steps button{border-color:#526762;color:#163a39;padding:8px 12px}#diff-report mark{background:#d5ff4b;color:#101125;text-decoration:underline;text-underline-offset:3px}
+#diff-jump[hidden]{display:none}#diff-jump{margin:0;gap:8px;flex-basis:100%}#compare #diff-number{margin:0;width:6em;min-height:44px;border-color:#526762}#diff-number[aria-invalid=true]{outline:3px solid #a03115;outline-offset:2px}#diff-range{font-variant-numeric:tabular-nums}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -46,6 +47,12 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <button type="button" id="diff-prev" aria-controls="diff-report">Previous entry</button>
 <button type="button" id="diff-next" aria-controls="diff-report">Next entry</button>
 <button type="button" id="diff-top" aria-controls="diff-report">Top</button>
+<div id="diff-jump" hidden>
+<label for="diff-number">Report entry</label>
+<input id="diff-number" inputmode="numeric" type="text" autocomplete="off" aria-describedby="diff-range diff-position">
+<span id="diff-range"></span>
+<button type="button" id="diff-go" aria-controls="diff-report">Go</button>
+</div>
 <span id="diff-position" role="status" aria-atomic="true"></span>
 </div>
 <div id="diff-actions" hidden>

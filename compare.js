@@ -36,7 +36,13 @@
   function entries(text) {
     return Array.from(text.matchAll(/^\d+\. [^\n]+/gm),m=>({start:m.index,title:m[0]}));
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries}; return; }
+  function entryIndex(value,total) {
+    const raw=value.trim();
+    if(!/^[0-9]+$/.test(raw))return -1;
+    const n=Number(raw);
+    return n>=1 && n<=total ? n-1 : -1;
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -56,10 +62,17 @@
   const visibleReport=()=>!details.hidden && !!details.textContent;
   const steps=by('diff-steps'),position=by('diff-position');
   let headings=[],current=-1;
-  function move(step) {
+  const jump=by('diff-jump'),number=by('diff-number'),range=by('diff-range');
+  function setEntry(value) {
+    if(!number)return;
+    number.value=value;
+    number.removeAttribute?.('aria-invalid');
+  }
+  function move(step,target) {
     if (!visibleReport() || !headings.length) return;
     const text=details.textContent;
-    if (!step) {
+    if (!step && target===undefined) {
+      setEntry('');
       current=-1;
       details.textContent=text;
       details.scrollTop=0;
@@ -67,13 +80,36 @@
       return;
     }
     const n=headings.length;
-    current=current<0?(step>0?0:n-1):(current+step+n)%n;
+    current=target ?? (current<0?(step>0?0:n-1):(current+step+n)%n);
+    setEntry(String(current+1));
     const {start,title}=headings[current];
     const mark=document.createElement('mark');
     mark.textContent=title;
     details.replaceChildren(text.slice(0,start),mark,text.slice(start+title.length));
     details.scrollTop+=mark.getBoundingClientRect().top-details.getBoundingClientRect().top-12;
     position.textContent=msg('Entry ','항목 ')+(current+1)+' / '+n+' · '+title.slice(title.indexOf(' ')+1);
+  }
+  if(jump) {
+    const go=()=>{
+      if(jump.hidden || !visibleReport())return;
+      const target=entryIndex(number.value,headings.length);
+      if(target<0) {
+        number.setAttribute('aria-invalid','true');
+        position.textContent=msg('Enter a whole number from 1 to '+headings.length+'.',
+          '1부터 '+headings.length+'까지의 정수를 입력하세요.');
+        number.focus();
+        number.select();
+        return;
+      }
+      move(0,target);
+    };
+    by('diff-go').onclick=go;
+    number.onkeydown=event=>{
+      if(event.key==='Enter' && !event.isComposing) {
+        event.preventDefault();
+        go();
+      }
+    };
   }
   if(steps) {
     by('diff-prev').onclick=()=>move(-1);
@@ -119,6 +155,7 @@
     activeDemo=null;
     current=-1;
     headings=[];
+    if(jump){jump.hidden=true;setEntry('');range.textContent='';}
     if(steps){steps.hidden=true;position.textContent='';}
     if(actions){actions.hidden=true;feedback.textContent='';}
     if(navigation)navigation.hidden=true;
@@ -200,6 +237,10 @@
         if(steps) {
           headings=entries(data.text);
           steps.hidden=headings.length<2;
+          if(jump && headings.length>2){
+            jump.hidden=false;
+            range.textContent='1–'+headings.length;
+          }
           if(!steps.hidden)position.textContent=msg('Entries ','항목 ')+headings.length;
         }
         details.scrollTop=0;

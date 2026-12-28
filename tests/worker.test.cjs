@@ -149,3 +149,13 @@ test('entry navigation indexes numbered headings only, including long reports',(
  assert.equal(large.slice(last.start),'10000. Timing\nOriginal #10000');
  assert.deepEqual(entries('No changes'),[]);
 });
+
+test('report numbers use one-based positions in the current filtered result',()=>{
+ const {entryIndex}=require('../compare.js');
+ assert.equal(entryIndex('1',3),0);
+ assert.equal(entryIndex(' 002 ',3),1);
+ assert.equal(entryIndex('20000',20000),19999);
+ for(const raw of ['','0','-1','1.5','2e1','+2','3a','11','1 0','9'.repeat(500)])
+   assert.equal(entryIndex(raw,10),-1);
+ assert.equal(entryIndex('1',0),-1);
+});

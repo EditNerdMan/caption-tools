@@ -7,6 +7,7 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 @media(max-width:480px){#diff-report{padding:12px;font-size:15px}#diff-actions button{flex:1 1 auto}#compare{overflow-wrap:anywhere}}
 @media(forced-colors:active){#compare :focus-visible{outline:3px solid Highlight}}
 #diff-steps[hidden]{display:none}#diff-steps{gap:8px}#diff-position{flex-basis:100%;font-weight:600}#diff-steps button{border-color:#526762;color:#163a39;padding:8px 12px}#diff-report mark{background:#d5ff4b;color:#101125;text-decoration:underline;text-underline-offset:3px}
+#diff-jump[hidden]{display:none}#diff-jump{margin:0;gap:8px;flex-basis:100%}#compare #diff-number{margin:0;width:6em;min-height:44px;border-color:#526762}#diff-number[aria-invalid=true]{outline:3px solid #a03115;outline-offset:2px}#diff-range{font-variant-numeric:tabular-nums}
 </style></head><body>
 <nav><a href="./" id="home">← EditNerdMan</a><a id="lang" href="check-en.html">English</a></nav>
 <h1 id="heading">SRT 자막 검사기</h1><p id="intro">SRT 파일을 선택하면 자막이 겹치는 구간, 잘못된 종료 시각, 빈 문안, 초당 글자 수를 검사합니다. 로그인이나 서버 업로드 없이 브라우저에서 사용하세요.</p>
@@ -44,6 +45,12 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <button type="button" id="diff-prev" aria-controls="diff-report">이전 항목</button>
 <button type="button" id="diff-next" aria-controls="diff-report">다음 항목</button>
 <button type="button" id="diff-top" aria-controls="diff-report">맨 위</button>
+<div id="diff-jump" hidden>
+<label for="diff-number">보고서 항목 번호</label>
+<input id="diff-number" inputmode="numeric" type="text" autocomplete="off" aria-describedby="diff-range diff-position">
+<span id="diff-range"></span>
+<button type="button" id="diff-go" aria-controls="diff-report">이동</button>
+</div>
 <span id="diff-position" role="status" aria-atomic="true"></span>
 </div>
 <div id="diff-actions" hidden>
