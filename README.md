@@ -1,6 +1,16 @@
 # EditNerdMan Caption Tools
 **Broadcast editing & Premiere automation**
 
+### Compare SRT revisions · 자막 수정본 검수
+
+[Compare two files in English](https://editnerdman.github.io/caption-tools/check-en.html#compare) · [한국어로 전후 비교](https://editnerdman.github.io/caption-tools/check.html#compare)
+
+Export two UTF-8 SRT files from your editor, including Premiere 2026. Select the original and revision, then choose **Compare**. Files stay in your browser. Copy a summary without filenames, paths, dialogue or timestamps. The counts help you review timing and speed. Listen for sync and check wording separately.
+
+원본과 수정본을 각각 2MB 이하 UTF-8 SRT로 준비하세요. **예시로 바꾸기**를 누르면 기본값인 초당 12자에서 확인 필요 구간이 2개에서 0개로 바뀝니다. 구간 수가 달라지면 누락이나 분할 여부를 확인하세요.
+
+Run the comparison tests with Node.js 24 using `node --test tests/*.test.cjs`.
+
 ### Caption Pro · 30초 시연 / 30-second demo
 
 [![하단을 비워 두고 자막을 위로 옮기는 시연 · Watch the caption move above the protected area](https://editnerdman.github.io/caption-tools/caption-cover.png)](https://editnerdman.github.io/caption-tools/#demo)

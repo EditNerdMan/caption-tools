@@ -1,0 +1,49 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {compare,read}=require('../compare.js');
+const cue='1\n00:00:00,000 --> 00:00:02,000\nPrivate';
+const bad=cue+'\n\n2\n00:00:01,800 --> 00:00:02,300\nFirst light';
+const fixed=bad.replace('01,800','02,000').replace('02,300','03,000');
+test('counts overlap on both cues without counting the fast cue twice',()=>{
+ const r=compare(bad,fixed,12,true);
+ assert.match(r,/Flagged cues  2 → 0/);
+ assert.match(r,/Overlap  2 → 0/);
+ assert.match(r,/Reading speed  1 → 0/);
+ assert.doesNotMatch(r,/Private|First light|00:00/);
+});
+test('missing blocks and revised threshold',()=>{
+ assert.match(compare(bad,cue,12,false),/구간 수 변경/);
+ assert.match(compare(bad,fixed,10,false),/확인 필요  2 → 1/);
+ assert.match(compare(cue,'bad',12,true),/Timestamp format  0 → 1/);
+ for(const n of [0,81,1.5,NaN])assert.throws(()=>compare(bad,fixed,n,true));
+});
+test('rejects invalid encoding, empty or oversized files',async()=>{
+ await assert.rejects(read(new Blob([Uint8Array.of(255)])));
+ await assert.rejects(read(new Blob([])));
+ await assert.rejects(read({size:2000001}));
+ assert.throws(()=>compare(cue,'\0',12,true));
+});
+for(const lang of ['en','ko']) test(lang+' page with local files, copy, reset and stale read',async()=>{
+ const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8');
+ const els={};let copied;
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g)){
+  assert.ok(!(id in els));
+  els[id]={files:[],setAttribute(){},addEventListener(evt,fn){this.listener=fn}};
+ }
+ els.limit.value='12';
+ const ctx=vm.createContext({Blob,TextDecoder,URLSearchParams,location:{search:""},navigator:{clipboard:{writeText:s=>copied=s}},document:{documentElement:{lang},getElementById:id=>els[id]}});
+ for(const [,src,body] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g))
+  vm.runInContext(src?fs.readFileSync(src,'utf8'):body,ctx);
+ const click=id=>els['cmp-'+id].onclick(), report=els['cmp-report'];
+ click('example');assert.match(report.textContent,/2 → 0/);
+ await click('run');assert.equal(report.hidden,true);
+ const original=els['cmp-a'], revision=els['cmp-b'];
+ original.files=[new Blob([bad])];revision.files=[new Blob([fixed])];
+ await click('run');await click('copy');assert.match(copied,/2 → 0/);assert.ok(!copied.includes('Private'));
+ els.limit.listener();assert.ok(els['cmp-copy'].disabled);
+ let release;
+ original.files=[{size:10,arrayBuffer:()=>new Promise(resolve=>release=resolve)}];
+ const pending=click('run');revision.onchange();release(await new Blob([bad]).arrayBuffer());await pending;
+ assert.equal(report.hidden,true);assert.equal(report.textContent,'');
+ click('reset');assert.equal(original.value,'');
+});
