@@ -1,7 +1,15 @@
 # EditNerdMan Caption Tools
 **Broadcast editing & Premiere automation**
 
-### Compare SRT revisions · 자막 수정본 검수
+### Caption Diff · 자막 변경점 분석
+
+[Inspect SRT edits in English](https://editnerdman.github.io/caption-tools/check-en.html#diff) · [한국어로 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)
+
+Choose **Try a sample** to find a 120 ms gap and a merge. For your own edits, choose **Go to file selection**, select two UTF-8 SRT files (up to 2 MB and 10,000 cues each), then **Analyze selected files**. Switch on **Show review ranges only** to inspect uncertain matches. The TXT report includes timing and cue positions and omits dialogue and filenames.
+
+**상세 예시 보기**로 120ms 공백과 병합 한 건을 확인하세요. 직접 비교하려면 **원본 파일 선택으로 이동**에서 두 파일을 고른 뒤 **선택 파일 분석**을 누르세요. **검토 구간만 보기**로 불확실한 항목을 추려 TXT로 저장할 수 있습니다. 보고서에는 자막 순번과 시각이 포함되며 파일명과 대사는 제외됩니다.
+
+### Compare issue counts · 검사 건수 비교
 
 [Compare two files in English](https://editnerdman.github.io/caption-tools/check-en.html#compare) · [한국어로 전후 비교](https://editnerdman.github.io/caption-tools/check.html#compare)
 

@@ -159,3 +159,15 @@ test('report numbers use one-based positions in the current filtered result',()=
    assert.equal(entryIndex(raw,10),-1);
  assert.equal(entryIndex('1',0),-1);
 });
+
+for (const lang of ['ko','en']) test(lang+' home and checker link to local Caption Diff',()=>{
+ const en=lang==='en',checker=en?'check-en.html':'check.html';
+ const home=fs.readFileSync(en?'en.html':'index.html','utf8');
+ const page=fs.readFileSync(checker,'utf8');
+ assert.ok(home.includes('href="'+checker+'#diff"'));
+ assert.ok(home.includes('href="'+checker+'"'));
+ assert.ok(page.includes('href="#diff"'));
+ assert.ok(page.includes('href="#compare"'));
+ assert.equal(page.match(/id="diff"/g).length,1);
+ assert.ok(fs.readFileSync('README.md','utf8').includes('/'+checker+'#diff)'));
+});
