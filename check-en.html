@@ -10,6 +10,7 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #diff-steps[hidden]{display:none}#diff-steps{gap:8px}#diff-position{flex-basis:100%;font-weight:600}#diff-steps button{border-color:#526762;color:#163a39;padding:8px 12px}#diff-report mark{background:#d5ff4b;color:#101125;text-decoration:underline;text-underline-offset:3px}
 #diff-jump[hidden]{display:none}#diff-jump{margin:0;gap:8px;flex-basis:100%}#compare #diff-number{margin:0;width:6em;min-height:44px;border-color:#526762}#diff-number[aria-invalid=true]{outline:3px solid #a03115;outline-offset:2px}#diff-range{font-variant-numeric:tabular-nums}
 .compare-links{gap:0 20px}.compare-links a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}.compare-links a:focus-visible{outline:3px solid #214edb;outline-offset:3px}
+#diff .diff-samples{margin-bottom:0;gap:8px}#diff-sample{border:1px solid #526762;color:#163a39;background:white;border-radius:8px;font:inherit;padding:8px;max-width:100%;min-width:0;min-height:44px}#diff-hint{font-size:.94rem;color:#344a53;margin:6px 0 14px}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -32,11 +33,22 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <small>No paths, filenames or subtitle text.</small>
 <section id="diff" aria-labelledby="diff-title">
 <h3 id="diff-title">Caption Diff · Inspect changes</h3>
-<p>Use the two files above to find edits, splits and merges. The sample has a 120 ms gap and one merge. Reports omit dialogue and file names.</p>
+<p>Use the two files above to find edits, splits and merges. Reports omit dialogue and file names.</p>
 <a class="diff-jump" href="#cmp-a">Go to file selection</a>
 <label><input type="checkbox" id="diff-only" aria-controls="diff-report"> Show review ranges only</label>
 <div><button id="diff-run" aria-controls="diff-report">Analyze selected files</button>
+</div>
+<div class="diff-samples">
+<label for="diff-sample">Sample scenario</label>
+<select id="diff-sample" aria-describedby="diff-hint">
+<option value="gap">Gap and merge</option>
+<option value="split">Split and merge</option>
+<option value="resegment">Redistributed words</option>
+<option value="duplicate">Identical copies</option>
+<option value="shift">Export shift and trim</option>
+</select>
 <button id="diff-example" aria-controls="diff-report">Try a sample</button></div>
+<p id="diff-hint" aria-live="polite">Look for a 120 ms gap between cues 1 and 2 and a merge later on.</p>
 <p id="diff-status" role="status" aria-atomic="true"></p>
 <a id="diff-fix" class="diff-jump" href="#cmp-a" hidden></a>
 <div id="diff-nav" hidden>

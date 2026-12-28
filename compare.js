@@ -167,10 +167,30 @@
     details.hidden=true;
     details.textContent=note.textContent='';
   }
-  const samplePair=[
-    '1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:03,000 --> 00:00:04,000\nGo\n\n4\n00:00:04,000 --> 00:00:05,000\nnow',
-    '1\n00:00:00,000 --> 00:00:01,000\nOpen\n\n2\n00:00:01,120 --> 00:00:02,000\nthe gate\n\n3\n00:00:02,000 --> 00:00:03,000\nReady\n\n4\n00:00:03,000 --> 00:00:05,000\nGo now'
-  ];
+  // Fictional fixtures from EditNerdMan/premiere-caption-check/examples.
+  const samples={
+    gap:{label:msg("Gap and merge","공백과 병합"),
+      hint:msg("Look for a 120 ms gap between cues 1 and 2 and a merge later on.","1번과 2번 사이에 120ms 공백이 있습니다. 뒤쪽 두 자막은 하나로 합쳐집니다."),
+      pair:["1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:03,000 --> 00:00:04,000\n출발할\n\n4\n00:00:04,000 --> 00:00:05,000\n시간입니다\n", "1\n00:00:00,000 --> 00:00:01,000\nOpen\n\n2\n00:00:01,120 --> 00:00:02,000\nthe gate\n\n3\n00:00:02,000 --> 00:00:03,000\nReady\n\n4\n00:00:03,000 --> 00:00:05,000\n출발할 시간입니다\n"]},
+    split:{label:msg("Split and merge","분할과 병합"),
+      hint:msg("Cue 1 splits in two and cues 3\u20134 merge. No ranges need review.","원본 1번은 둘로 나뉘고 3~4번은 합쳐집니다. 검토 구간은 없습니다."),
+      pair:["1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:03,000 --> 00:00:04,000\n출발할\n\n4\n00:00:04,000 --> 00:00:05,000\n시간입니다\n", "1\n00:00:00,000 --> 00:00:01,000\nOpen\n\n2\n00:00:01,000 --> 00:00:02,000\nthe gate\n\n3\n00:00:02,000 --> 00:00:03,000\nReady\n\n4\n00:00:03,000 --> 00:00:05,000\n출발할 시간입니다\n"]},
+    resegment:{label:msg("Redistributed words","문장 재분할"),
+      hint:msg("One word moves to the next cue without changing the sentence. No ranges need review.","문구는 그대로이고 단어 하나가 다음 자막으로 이동합니다. 검토 구간은 없습니다."),
+      pair:["1\n00:00:00,000 --> 00:00:02,000\nOpen the\n\n2\n00:00:02,000 --> 00:00:04,000\ngate now\n", "1\n00:00:00,000 --> 00:00:02,000\nOpen\n\n2\n00:00:02,000 --> 00:00:04,000\nthe gate now\n"]},
+    duplicate:{label:msg("Identical copies","같은 시각의 중복"),
+      hint:msg("Check which copy remains when cues 2 and 3 have identical timing and wording.","같은 시각에 반복된 2번과 3번 중 어느 자막이 남았는지 확인하세요."),
+      pair:["1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:02,000 --> 00:00:03,000\nReady\n\n4\n00:00:03,000 --> 00:00:04,000\n출발할\n\n5\n00:00:04,000 --> 00:00:05,000\n시간입니다\n", "1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:03,000 --> 00:00:04,000\n출발할\n\n4\n00:00:04,000 --> 00:00:05,000\n시간입니다\n"]},
+    shift:{label:msg("Export shift and trim","전체 이동과 길이 변경"),
+      hint:msg("After a 30-second export shift, cue 4 starts 100 ms late and ends 200 ms early.","전체가 30초 이동했습니다. 4번은 예상보다 100ms 늦게 시작하고 200ms 일찍 끝납니다."),
+      pair:["1\n00:00:00,000 --> 00:00:01,000\nFirst bell\n\n2\n00:00:02,000 --> 00:00:03,000\nYes\n\n3\n00:00:04,000 --> 00:00:05,000\nAll aboard\n\n4\n00:00:06,000 --> 00:00:07,000\nPlatform two\n\n5\n00:00:10,000 --> 00:00:11,000\nYes\n\n6\n00:00:12,000 --> 00:00:13,000\nDoors closing\n", "1\n00:00:30,000 --> 00:00:31,000\nFirst bell\n\n2\n00:00:32,000 --> 00:00:33,000\nYes\n\n3\n00:00:34,000 --> 00:00:35,000\nAll aboard\n\n4\n00:00:36,100 --> 00:00:36,500\nPlatform\n\n5\n00:00:36,500 --> 00:00:36,800\ntwo\n\n6\n00:00:40,000 --> 00:00:41,000\nYes\n\n7\n00:00:42,000 --> 00:00:43,000\nDoors closing\n"]},
+  };
+  const picker=by('diff-sample'),hint=by('diff-hint');
+  const selectedSample=()=>picker && Object.hasOwn(samples,picker.value)?samples[picker.value]:samples.gap;
+  if(picker)picker.onchange=()=>{
+    hint.textContent=selectedSample().hint;
+    if(activeDemo===true)return analyze(true);
+  };
   function inputError(index,code,cue) {
     stopDetails();
     const side=index===0?msg('Original','원본'):msg('Revision','수정본');
@@ -207,7 +227,7 @@
         '분석 도구를 실행하지 못했습니다. 새로고침하거나 위의 집계 비교를 이용하세요.');
     };
     note.textContent=msg('Comparing on this device…','이 기기에서 비교하는 중…');
-    const texts=demo?samplePair:[];
+    const texts=demo?selectedSample().pair:[];
     if(!demo)for(let index=0;index<files.length;index++) {
       try { texts.push(await read(files[index])); }
       catch(error) { if(id===generation)inputError(index,error.message);return; }
@@ -248,7 +268,7 @@
         if(navigation)navigation.hidden=false;
         if(actions)actions.hidden=false;
         const count=data.counts.review;
-        const source=demo?msg('Sample','예시'):msg('Selected files','선택 파일');
+        const source=demo?msg('Sample','예시')+' · '+selectedSample().label:msg('Selected files','선택 파일');
         const scope=by('diff-only').checked?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
         const summary=msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
         note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
@@ -288,6 +308,7 @@
   by('cmp-reset').onclick = () => {
     clear();
     by('diff-only').checked=false;
+    if(picker){picker.value='gap';hint.textContent=samples.gap.hint;}
     for (const input of inputs) input.value = '';
   };
   by('cmp-example').onclick = () => {

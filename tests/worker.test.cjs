@@ -171,3 +171,43 @@ for (const lang of ['ko','en']) test(lang+' home and checker link to local Capti
  assert.equal(page.match(/id="diff"/g).length,1);
  assert.ok(fs.readFileSync('README.md','utf8').includes('/'+checker+'#diff)'));
 });
+
+for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and the active filter',async()=>{
+ const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8'),els={};
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+   els[id]={files:[],addEventListener(){}};
+ class Worker {
+   postMessage(data){
+     const self={postMessage:msg=>this.onmessage({data:msg})};
+     vm.runInNewContext(source,{self,TextEncoder});
+     self.onmessage({data});
+   }
+   terminate(){}
+ }
+ vm.runInNewContext(fs.readFileSync('compare.js','utf8'),{Worker,TextDecoder,
+   inspectCaptions:require('../audit.js').inspectCaptions,
+   document:{documentElement:{lang},getElementById:id=>els[id]}});
+ const picker=els['diff-sample'],report=els['diff-report'];
+ const file=new Blob(['00:00:00,000 --> 00:00:01,000\nPrivate']);
+ els['cmp-a'].files=els['cmp-b'].files=[file];
+ await els['diff-example'].onclick();
+ for(const [key,re] of [['split',/Split 1 · Merge 1|분할 1 · 병합 1/],
+   ['resegment',/Resegmented 1|재분할 1/],['duplicate',/#2, #3/],
+   ['shift',/\+100 ms \/ -200 ms/],['gap',/120 ms/]]) {
+   assert.ok(html.includes('value="'+key+'"'));
+   picker.value=key;await picker.onchange();
+   assert.match(report.textContent,re);
+   assert.doesNotMatch(report.textContent,/Private|Ready|Platform|gate now|출발할/);
+   assert.equal(els['cmp-a'].files[0],file);
+ }
+ els['diff-only'].checked=true;await els['diff-only'].onchange();
+ picker.value='split';await picker.onchange();
+ assert.match(report.textContent,/No ranges flagged|검토 대상 없음/);
+ await els['diff-run'].onclick();
+ const previous=report.textContent;
+ picker.value='shift';await picker.onchange();
+ assert.equal(report.textContent,previous);
+ els['cmp-reset'].onclick();
+ assert.equal(picker.value,'gap');
+ assert.match(els['diff-hint'].textContent,/120/);
+});
