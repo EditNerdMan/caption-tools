@@ -9,6 +9,10 @@ Choose **Try a sample** to find a 120 ms gap and a merge. For your own edits, ch
 
 **상세 예시 보기**로 120ms 공백과 병합 한 건을 확인하세요. 직접 비교하려면 **원본 파일 선택으로 이동**에서 두 파일을 고른 뒤 **선택 파일 분석**을 누르세요. **검토 구간만 보기**로 불확실한 항목을 추려 TXT로 저장할 수 있습니다. 보고서에는 자막 순번과 시각이 포함되며 파일명과 대사는 제외됩니다.
 
+**[Try the 30-second shift example](https://editnerdman.github.io/caption-tools/check-en.html?sample=shift#diff) · [30초 이동 예제 열기](https://editnerdman.github.io/caption-tools/check.html?sample=shift#diff)**
+
+Look for a 100 ms later start and a 200 ms earlier end after accounting for the export shift. **Copy sample link** shares only the fictional scenario. 전체 이동을 제외하면 시작은 100ms 늦어지고 종료는 200ms 빨라집니다. **예제 링크 복사**에는 선택한 가상 예제만 포함됩니다.
+
 ### Compare issue counts · 검사 건수 비교
 
 [Compare two files in English](https://editnerdman.github.io/caption-tools/check-en.html#compare) · [한국어로 전후 비교](https://editnerdman.github.io/caption-tools/check.html#compare)

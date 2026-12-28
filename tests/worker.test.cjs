@@ -211,3 +211,44 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
  assert.equal(picker.value,'gap');
  assert.match(els['diff-hint'].textContent,/120/);
 });
+
+for (const lang of ['en','ko']) test(lang+' public sample links allow only one known scenario',async()=>{
+ const page=lang==='en'?'check-en.html':'check.html';
+ const html=fs.readFileSync(page,'utf8');
+ const canonical='https://editnerdman.github.io/caption-tools/'+page+'?sample=shift#diff';
+ function init(search,writeText){
+   const els={};
+   for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+     els[id]={files:[],dataset:{},addEventListener(){}};
+   class Worker {
+     postMessage(data){
+       const self={postMessage:msg=>this.onmessage({data:msg})};
+       vm.runInNewContext(source,{self,TextEncoder});
+       self.onmessage({data});
+     }
+     terminate(){}
+   }
+   vm.runInNewContext(fs.readFileSync('compare.js','utf8'),{Worker,TextDecoder,URLSearchParams,
+     location:{search},navigator:{clipboard:{writeText}},inspectCaptions:require('../audit.js').inspectCaptions,
+     document:{documentElement:{lang},getElementById:id=>els[id]}});
+   return els;
+ }
+ let copied;
+ const els=init('?sample=shift&extra=Private',text=>copied=text);
+ assert.match(els['diff-report'].textContent,/\+100 ms \/ -200 ms/);
+ assert.equal(els['diff-sample'].dataset.scenario,'shift');
+ els['cmp-a'].files=[{name:'Private.srt'}];
+ await els['diff-share'].onclick();assert.equal(copied,canonical);
+ els['cmp-reset'].onclick();
+ assert.equal(els['diff-share-status'].textContent,'');
+ assert.equal(els['diff-sample'].dataset.scenario,undefined);
+ const fallback=init('?sample=shift',()=>{throw Error('Private')});
+ await fallback['diff-share'].onclick();
+ assert.equal(fallback['diff-share-status'].textContent,canonical);
+ for(const bad of ['?sample=constructor','?sample=shift&sample=gap','?sample=__proto__','?sample=Private']){
+   const invalid=init(bad,text=>copied=text);
+   assert.equal(invalid['diff-report'].textContent,undefined);
+   await invalid['diff-share'].onclick();
+   assert.equal(copied,canonical.replace('shift','gap'));
+ }
+});

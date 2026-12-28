@@ -51,6 +51,8 @@
   let generation = 0;
   function clear() {
     generation++;
+    clearShare();
+    rememberSample(false);
     stopDetails();
     result.hidden = copy.disabled = true;
     result.textContent = status.textContent = '';
@@ -186,8 +188,35 @@
       pair:["1\n00:00:00,000 --> 00:00:01,000\nFirst bell\n\n2\n00:00:02,000 --> 00:00:03,000\nYes\n\n3\n00:00:04,000 --> 00:00:05,000\nAll aboard\n\n4\n00:00:06,000 --> 00:00:07,000\nPlatform two\n\n5\n00:00:10,000 --> 00:00:11,000\nYes\n\n6\n00:00:12,000 --> 00:00:13,000\nDoors closing\n", "1\n00:00:30,000 --> 00:00:31,000\nFirst bell\n\n2\n00:00:32,000 --> 00:00:33,000\nYes\n\n3\n00:00:34,000 --> 00:00:35,000\nAll aboard\n\n4\n00:00:36,100 --> 00:00:36,500\nPlatform\n\n5\n00:00:36,500 --> 00:00:36,800\ntwo\n\n6\n00:00:40,000 --> 00:00:41,000\nYes\n\n7\n00:00:42,000 --> 00:00:43,000\nDoors closing\n"]},
   };
   const picker=by('diff-sample'),hint=by('diff-hint');
-  const selectedSample=()=>picker && Object.hasOwn(samples,picker.value)?samples[picker.value]:samples.gap;
+  const share=by('diff-share'),shareStatus=by('diff-share-status');
+  const key=()=>picker && Object.hasOwn(samples,picker.value)?picker.value:'gap';
+  const selectedSample=()=>samples[key()];
+  let shareId=0;
+  function clearShare() {
+    shareId++;
+    if(shareStatus)shareStatus.textContent='';
+  }
+  function rememberSample(active) {
+    if(!picker?.dataset)return;
+    if(active)picker.dataset.scenario=key();
+    else delete picker.dataset.scenario;
+  }
+  if(share)share.onclick=async()=>{
+    const id=++shareId;
+    // Only ever copy a public scenario. Never reuse the current page URL.
+    const link='https://editnerdman.github.io/caption-tools/'+
+      (en?'check-en.html':'check.html')+'?sample='+key()+'#diff';
+    try {
+      await navigator.clipboard.writeText(link);
+      if(id===shareId)shareStatus.textContent=msg('Sample link copied. No files included.',
+        '가상 예제 링크를 복사했습니다. 선택 파일은 포함되지 않습니다.');
+    } catch {
+      if(id===shareId)shareStatus.textContent=link;
+    }
+  };
   if(picker)picker.onchange=()=>{
+    clearShare();
+    rememberSample(activeDemo!==false);
     hint.textContent=selectedSample().hint;
     if(activeDemo===true)return analyze(true);
   };
@@ -216,6 +245,7 @@
   async function analyze(demo) {
     clear();
     const id=generation;
+    rememberSample(demo);
     const files=inputs.map(input=>input.files[0]);
     const missing=files.findIndex(f=>!f);
     if(!demo && missing!==-1)return inputError(missing,'missing');
@@ -278,6 +308,14 @@
   }
   by('diff-run').onclick=()=>analyze(false);
   by('diff-example').onclick=()=>analyze(true);
+  if(picker && typeof location!=='undefined') {
+    const keys=new URLSearchParams(location.search).getAll('sample');
+    if(keys.length===1 && Object.hasOwn(samples,keys[0])) {
+      picker.value=keys[0];
+      hint.textContent=selectedSample().hint;
+      analyze(true);
+    }
+  }
   by('diff-only').onchange=()=>{if(activeDemo!==null)return analyze(activeDemo);};
   function show(a,b) {
     result.textContent = compare(a,b,Number(by('limit').value),en);
