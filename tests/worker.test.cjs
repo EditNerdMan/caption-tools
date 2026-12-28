@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('caption-diff-worker.js','utf8');
 test('worker matches the verified Caption Diff build',()=>{
  assert.equal(require('node:crypto').createHash('sha256').update(source).digest('hex'),
-   'dfcb87fc37537a4c11c3274a5e5853986a1abb8bc5c368821c6e5ecee0a6e431');
+   'ab7a49544de8dc51e2593b27d201650ce9976d14b44e8de7eb7430617bbe993f');
 });
 for (const lang of ['ko','en']) test(lang+' detailed report, review filter, reset and stale messages',async()=>{
  const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8');
@@ -279,5 +279,22 @@ test('sample feedback opens a fixed public form without referring URLs or report
    assert.match(link,/aria-describedby="diff-privacy"/);
    assert.match(block,/<small id="diff-privacy">/);
    assert.match(block,/public GitHub issue|GitHub 공개 이슈/);
+ }
+});
+
+test('large cuts with zero flagged ranges still prompt an audio spot check',()=>{
+ const cues=n=>Array.from({length:n},(_,i)=>{
+   const stamp=k=>new Date(1000*k).toISOString().slice(11,23).replace('.',',');
+   return stamp(i)+' --> '+stamp(i+1)+'\nFictional '+i;
+ }).join('\n\n');
+ let result;
+ const self={postMessage:r=>result=r};
+ vm.runInNewContext(source,{self,TextEncoder});
+ for(const language of ['en','ko'])for(const view of ['all','review','summary']){
+   self.onmessage({data:{language,view,before:cues(100),after:cues(40)}});
+   assert.equal(result.counts.removed,60);
+   assert.equal(result.counts.review,0);
+   assert.match(result.text,language==='en'?/Large edit possible/:/대규모 편집 가능성/);
+   assert.doesNotMatch(result.text,/Fictional/);
  }
 });
