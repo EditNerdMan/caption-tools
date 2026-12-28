@@ -46,6 +46,65 @@
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
+  // A slow file must never overwrite a newer edit, result, sample or reset.
+  function bindSingleFile() {
+    const file=by('file'),source=by('source'),out=by('out'),limit=by('limit');
+    let revision=0;
+    const runButton=by('run');
+    function cancel() {
+      revision++;
+      runButton.disabled=false;
+      file.value='';
+      out.textContent='';
+    }
+    function inspect() {
+      const speed=Number(limit.value);
+      if(!Number.isInteger(speed) || speed<1 || speed>80) {
+        out.textContent=msg('Use a whole number from 1 to 80 for characters per second.',
+          '초당 글자 수는 1~80 사이의 정수로 입력하세요.');
+        return;
+      }
+      if(/[\0\uFFFD]/.test(source.value)) {
+        out.textContent=msg('Check the UTF-8 encoding.','UTF-8 인코딩을 확인하세요.');
+        return;
+      }
+      try { out.textContent=explain(check(source.value,speed),en); }
+      catch { out.textContent=msg('Use 1–10,000 cues and up to 2,000,000 UTF-16 code units.',
+        '자막 1~10,000개, UTF-16 코드 단위 2,000,000개 이하로 입력하세요.'); }
+    }
+    source.oninput=cancel;
+    limit.oninput=()=>{out.textContent='';};
+    file.onchange=async ()=>{
+      const id=++revision,selected=file.files[0];
+      runButton.disabled=!!selected;
+      if(!selected){out.textContent='';return;}
+      out.textContent=msg('Reading locally…','기기에서 읽는 중…');
+      let text;
+      try { text=await read(selected); }
+      catch(error) {
+        if(id!==revision)return;
+        runButton.disabled=false;
+        file.value='';
+        const reason={
+          size:msg('Choose a file up to 2 MB.','2MB 이하 파일을 선택하세요.'),
+          empty:msg('The file is empty.','빈 파일입니다.'),
+          encoding:msg('Export as UTF-8 SRT.','UTF-8 SRT로 다시 내보내세요.')
+        };
+        out.textContent=(reason[error.message] || msg('Could not read the file.','파일을 읽지 못했습니다.'))+
+          msg(' Text unchanged.',' 입력 내용은 유지했습니다.');
+        return;
+      }
+      if(id!==revision)return;
+      runButton.disabled=false;
+      source.value=text;
+      inspect();
+    };
+    by('clear').onclick=()=>{cancel();source.value='';};
+    by('demo').onclick=()=>{cancel();source.value=en?englishSample:exampleSRT;inspect();};
+    runButton.onclick=inspect;
+    by('demo').onclick();
+  }
+  if(typeof explain==='function')bindSingleFile();
   const inputs = [by('cmp-a'),by('cmp-b')];
   const result = by('cmp-report'), copy = by('cmp-copy'), status = by('cmp-status');
   const countFix=by('cmp-fix'),limit=by('limit');

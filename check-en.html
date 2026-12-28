@@ -115,11 +115,6 @@ el('lang').onclick=e=>{
  const destination=sample?'?sample='+encodeURIComponent(sample)+'#diff':section;
  location.href=(english?'check.html':'check-en.html')+destination;
 };
-function run(){try{el('out').textContent=explain(inspectCaptions(el('source').value,Number(el('limit').value)),english)}catch(e){el('out').textContent=(english?'Check input and limits · ':'입력 형식과 제한 확인 · ')+e.message}}
-el('source').oninput=el('limit').oninput=()=>el('out').textContent='';
-el('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;el('source').value='';el('out').textContent='';try{if(f.size>2000000)throw Error();const s=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());if(el('file').files[0]!==f)return;el('source').value=s;run()}catch{el('out').textContent='UTF-8 SRT · 2 MB max'}};
-el('clear').onclick=()=>{el('file').value=el('source').value=el('out').textContent=''};
-el('demo').onclick=()=>{el('file').value='';el('source').value=englishSample;run()};
 function sampleResult(revised){
  const s=revised?englishSample.replace('02,800','03,000').replace('03,300','04,000'):englishSample;
  el('sampleReport').textContent=(revised?'After · ':'Before · ')+explain(inspectCaptions(s,12),true);
@@ -129,5 +124,4 @@ function sampleResult(revised){
 el('original').onclick=()=>sampleResult(false);
 el('revision').onclick=()=>sampleResult(true);
 sampleResult(false);
-el('run').onclick=run;el('demo').onclick();
 </script><script src="compare.js"></script><footer><p><a href="https://www.youtube.com/@EditNerdMan">Caption fixes on YouTube: EditNerdMan</a></p></footer></body></html>

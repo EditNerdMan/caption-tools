@@ -72,3 +72,42 @@ for(const lang of ['en','ko']) test(lang+' page with local files, copy, reset an
  assert.equal(report.hidden,true);assert.equal(report.textContent,'');
  click('reset');assert.equal(original.value,'');
 });
+for(const lang of ['ko','en']) test(lang+' single-file reads preserve newer edits and results',async()=>{
+ const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8');
+ const els={};
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+   els[id]={files:[],addEventListener(){},setAttribute(){}};
+ els.limit.value='12';
+ const ctx=vm.createContext({TextDecoder,URLSearchParams,location:{search:''},
+   document:{documentElement:{lang},getElementById:id=>els[id]}});
+ for(const [,src,body] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g))
+   vm.runInContext(src?fs.readFileSync(src,'utf8'):body,ctx);
+ const {file,source,out,run}=els;
+ const load=f=>{file.files=[f];return file.onchange()};
+ const sample=source.value;
+ assert.ok(sample.length>0);
+ let resolve,reject;
+ const slow={size:20,arrayBuffer:()=>new Promise((ok,fail)=>{resolve=ok;reject=fail})};
+ const first=load(slow);
+ assert.equal(run.disabled,true);
+ source.value=cue;source.oninput();run.onclick();
+ assert.equal(run.disabled,false);
+ const report=out.textContent;
+ resolve(await new Blob([bad]).arrayBuffer());await first;
+ assert.equal(source.value,cue);assert.equal(out.textContent,report);
+ for(const action of ['clear','demo','replace']){
+   const pending=load(slow);
+   if(action==='replace')await load(new Blob([fixed]));
+   else els[action].onclick();
+   const saved=out.textContent;
+   reject(Error('Private'));await pending;
+   assert.equal(out.textContent,saved);
+   assert.equal(source.value,action==='clear'?'':action==='demo'?sample:fixed);
+ }
+ for(const invalid of [new Blob(['  ']),new Blob(['\0']),new Blob(['\uFFFD']),new Blob([Uint8Array.of(255)]),{size:2000001}]){
+   await load(invalid);
+   assert.equal(source.value,fixed);assert.equal(run.disabled,false);
+   assert.match(out.textContent,/unchanged|유지/);
+   assert.doesNotMatch(out.textContent,/Private/);
+ }
+});
