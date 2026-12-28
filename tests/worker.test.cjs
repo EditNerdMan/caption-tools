@@ -44,3 +44,41 @@ for (const lang of ['ko','en']) test(lang+' detailed report, review filter, rese
  assert.equal(report.hidden,true);
  assert.match(els['diff-status'].textContent,/UTF-8/);
 });
+
+test('export uses visible text only, revokes URLs and ignores late copy feedback',async()=>{
+ const els={},urls=[],files=[],jobs=[];
+ const html=fs.readFileSync('check-en.html','utf8');
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+   els[id]={files:[],addEventListener(){}};
+ let copied,resolveCopy;
+ const document={documentElement:{lang:'en'},getElementById:id=>els[id],
+   body:{appendChild(){}},createElement:()=>({click(){files.push(this.download)},remove(){}})};
+ class Worker {
+   constructor(){jobs.push(this)}
+   postMessage(){this.onmessage({data:{ok:true,text:'Only visible details',counts:{review:1}}})}
+   terminate(){}
+ }
+ const api={Worker,Blob,document,inspectCaptions:require('../audit.js').inspectCaptions,
+   navigator:{clipboard:{writeText:s=>{copied=s;return new Promise(r=>{resolveCopy=r})}}},
+   URL:{createObjectURL:b=>{urls.push(b);return 'blob:sample'},revokeObjectURL:u=>urls.push(u)},
+   setTimeout:fn=>fn()};
+ vm.runInNewContext(fs.readFileSync('compare.js','utf8'),api);
+ const save=els['diff-save'],copy=els['diff-copy'],feedback=els['diff-feedback'];
+ els['diff-only'].checked=true;
+ await els['diff-example'].onclick();
+ assert.equal(els['diff-actions'].hidden,false);
+ save.onclick();
+ assert.deepEqual(files,['caption-diff-en-sample-review.txt']);
+ assert.equal(await urls[0].text(),'Only visible details');
+ assert.equal(urls[1],'blob:sample');
+ const pending=copy.onclick();
+ assert.equal(copied,'Only visible details');
+ els['cmp-reset'].onclick();
+ resolveCopy();await pending;
+ assert.equal(feedback.textContent,'');
+ assert.equal(els['diff-actions'].hidden,true);
+ save.onclick();assert.equal(files.length,1);
+ await els['diff-example'].onclick();
+ api.navigator.clipboard=null;await copy.onclick();
+ assert.match(feedback.textContent,/save a TXT/);
+});

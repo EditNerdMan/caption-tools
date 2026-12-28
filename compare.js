@@ -37,11 +37,47 @@
     result.textContent = status.textContent = '';
   }
   const details=by('diff-report'), note=by('diff-status');
+  const actions=by('diff-actions'), feedback=by('diff-feedback');
   let worker=null, activeDemo=null;
+  const visibleReport=()=>!details.hidden && !!details.textContent;
+  if(actions) {
+    by('diff-copy').onclick=async()=>{
+      if(!visibleReport())return;
+      const id=generation;
+      try {
+        await navigator.clipboard.writeText(details.textContent);
+        if(id===generation)feedback.textContent=msg('Report copied.','보고서를 복사했습니다.');
+      } catch {
+        if(id===generation)feedback.textContent=msg('Select the text to copy it or save a TXT file.',
+          '보고서를 직접 선택해 복사하거나 TXT로 저장하세요.');
+      }
+    };
+    by('diff-save').onclick=()=>{
+      if(!visibleReport())return;
+      let url;
+      try {
+        const file=new Blob([details.textContent],{type:'text/plain;charset=utf-8'});
+        url=URL.createObjectURL(file);
+        const link=document.createElement('a');
+        link.href=url;
+        link.download=['caption-diff',en?'en':'ko',activeDemo?'sample':'files',
+          by('diff-only').checked?'review':'all'].join('-')+'.txt';
+        document.body.appendChild(link);
+        try { link.click(); } finally { link.remove(); }
+        feedback.textContent=msg('TXT download requested.','TXT 다운로드를 요청했습니다.');
+      } catch {
+        feedback.textContent=msg('Could not start the download. Copy the report instead.',
+          '다운로드를 시작할 수 없습니다. 보고서 복사를 이용하세요.');
+      } finally {
+        if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }
+    };
+  }
   function stopDetails() {
     if(worker) worker.terminate();
     worker=null;
     activeDemo=null;
+    if(actions){actions.hidden=true;feedback.textContent='';}
     details.hidden=true;
     details.textContent=note.textContent='';
   }
@@ -77,6 +113,7 @@
         activeDemo=demo;
         details.textContent=data.text;
         details.hidden=false;
+        if(actions)actions.hidden=false;
         note.textContent=(demo?msg('Sample · ','예시 · '):msg('Selected files · ','선택 파일 · '))+
           msg('Review ranges ','검토 구간 ')+data.counts.review;
       };

@@ -2,6 +2,7 @@
 body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 system-ui;color:#162330;word-break:keep-all}nav,div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}a{color:#214edb}h1{font-size:clamp(32px,5vw,55px);letter-spacing:-.05em;margin-bottom:0}textarea,pre{width:100%;padding:20px;box-sizing:border-box;border-radius:14px;border:1px solid #b1bec8;font:16px/1.6 monospace}pre{background:#162330;color:#95f6d8;white-space:pre-wrap;min-height:86px}button,input{padding:10px;border-radius:8px;font:inherit;border:1px solid #bbb;max-width:90%}button{cursor:pointer;background:white}#run{background:#214edb;color:white}div{margin:14px 0}small{color:#4a5968}
 #compare{padding:clamp(14px,3vw,28px);background:#e6edea;border-radius:18px;margin:24px 0}#compare h2{margin:0;line-height:1.2}#compare .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}#compare label{font-weight:700;min-width:0}#compare input{display:block;width:100%;max-width:100%;box-sizing:border-box;background:white;margin-top:6px}#compare button{min-height:44px;max-width:100%}#compare button:disabled{opacity:.6;cursor:default}#compare pre{overflow-wrap:anywhere}#compare :focus-visible{outline:3px solid #214edb;outline-offset:3px}#cmp-status:empty{margin:0}#compare small{display:block;margin-top:8px}
 #diff{border-top:1px solid #94aaa5;margin-top:22px;padding-top:18px}#diff h3{font-size:1.35rem;margin:0}#diff label{display:inline-flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}#compare #diff-only{width:20px;height:20px;margin:0;accent-color:#2048c7}#compare #diff-run{background:#163a39;color:white;border-color:#163a39}#diff-report{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#diff-actions[hidden],#diff-feedback:empty{display:none}#diff-actions button{border-color:#526762;color:#163a39}
 </style></head><body>
 <nav><a href="./" id="home">← EditNerdMan</a><a id="lang" href="check-en.html">English</a></nav>
 <h1 id="heading">SRT 자막 검사기</h1><p id="intro">SRT 파일을 선택하면 자막이 겹치는 구간, 잘못된 종료 시각, 빈 문안, 초당 글자 수를 검사합니다. 로그인이나 서버 업로드 없이 브라우저에서 사용하세요.</p>
@@ -29,6 +30,12 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <button id="diff-example">상세 예시 보기</button></div>
 <p id="diff-status" role="status"></p>
 <pre id="diff-report" tabindex="0" aria-label="변경점 보고서" hidden></pre>
+<div id="diff-actions" hidden>
+<button type="button" id="diff-copy">보고서 복사</button>
+<button type="button" id="diff-save">TXT 저장</button>
+<small>현재 표시된 결과만 내보냅니다.</small>
+</div>
+<p id="diff-feedback" role="status"></p>
 </section>
 </section>
 <p id="panel">Premiere Pro 27.0 이상에서는 무료 패널로도 검사할 수 있습니다. <a href="https://github.com/EditNerdMan/premiere-caption-check/releases/latest">최신 버전 다운로드 ↗</a> · <a href="https://github.com/EditNerdMan/premiere-caption-check">저장소 ↗</a><br>검사 결과가 이상하면 <a href="https://github.com/EditNerdMan/caption-tools/issues/new?template=collaboration.md">문의·오류 신고 ↗</a>로 알려 주세요. 공개 글이므로 SRT 원본은 올리지 마세요.</p>
