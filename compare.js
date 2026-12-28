@@ -32,9 +32,60 @@
   let generation = 0;
   function clear() {
     generation++;
+    stopDetails();
     result.hidden = copy.disabled = true;
     result.textContent = status.textContent = '';
   }
+  const details=by('diff-report'), note=by('diff-status');
+  let worker=null, activeDemo=null;
+  function stopDetails() {
+    if(worker) worker.terminate();
+    worker=null;
+    activeDemo=null;
+    details.hidden=true;
+    details.textContent=note.textContent='';
+  }
+  const samplePair=[
+    '1\n00:00:00,000 --> 00:00:02,000\nOpen the gate\n\n2\n00:00:02,000 --> 00:00:03,000\nReady\n\n3\n00:00:03,000 --> 00:00:04,000\nGo\n\n4\n00:00:04,000 --> 00:00:05,000\nnow',
+    '1\n00:00:00,000 --> 00:00:01,000\nOpen\n\n2\n00:00:01,120 --> 00:00:02,000\nthe gate\n\n3\n00:00:02,000 --> 00:00:03,000\nReady\n\n4\n00:00:03,000 --> 00:00:05,000\nGo now'
+  ];
+  async function analyze(demo) {
+    clear();
+    const id=generation;
+    const files=inputs.map(input=>input.files[0]);
+    if(!demo && files.some(f=>!f)) {
+      note.textContent=msg('Select the original and revision above.','위에서 원본과 수정본을 선택하세요.');
+      return;
+    }
+    activeDemo=demo;
+    const fail=()=>{
+      if(id!==generation)return;
+      stopDetails();
+      note.textContent=msg('Check UTF-8, timing and the 2 MB limit. Try the sample if the problem persists.',
+        'UTF-8 형식, 자막 시각과 2MB 제한을 확인하세요. 계속 실패하면 예시로 테스트하세요.');
+    };
+    note.textContent=msg('Comparing on this device…','이 기기에서 비교하는 중…');
+    try {
+      const [before,after]=demo?samplePair:await Promise.all(files.map(read));
+      if (id!==generation)return;
+      const job=worker=new Worker('caption-diff-worker.js');
+      job.onerror=job.onmessageerror=fail;
+      job.onmessage=({data})=>{
+        if(id!==generation || job!==worker)return;
+        if(!data?.ok)return fail();
+        stopDetails();
+        activeDemo=demo;
+        details.textContent=data.text;
+        details.hidden=false;
+        note.textContent=(demo?msg('Sample · ','예시 · '):msg('Selected files · ','선택 파일 · '))+
+          msg('Review ranges ','검토 구간 ')+data.counts.review;
+      };
+      job.postMessage({before,after,language:en?'en':'ko',view:by('diff-only').checked?'review':'all'});
+    } catch { fail(); }
+  }
+  by('diff-run').onclick=()=>analyze(false);
+  by('diff-example').onclick=()=>analyze(true);
+  by('diff-only').onchange=()=>{if(activeDemo!==null)return analyze(activeDemo);};
   function show(a,b) {
     result.textContent = compare(a,b,Number(by('limit').value),en);
     result.hidden = copy.disabled = false;
@@ -63,6 +114,7 @@
   };
   by('cmp-reset').onclick = () => {
     clear();
+    by('diff-only').checked=false;
     for (const input of inputs) input.value = '';
   };
   by('cmp-example').onclick = () => {
