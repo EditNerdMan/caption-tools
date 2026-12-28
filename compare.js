@@ -48,12 +48,16 @@
   const msg = (a,b) => en ? a : b;
   const inputs = [by('cmp-a'),by('cmp-b')];
   const result = by('cmp-report'), copy = by('cmp-copy'), status = by('cmp-status');
+  const countFix=by('cmp-fix'),limit=by('limit');
   let generation = 0;
   function clear() {
     generation++;
     clearShare();
     rememberSample(false);
     stopDetails();
+    if(countFix)countFix.hidden=true;
+    limit.removeAttribute?.('aria-invalid');
+    limit.removeAttribute?.('aria-describedby');
     result.hidden = copy.disabled = true;
     result.textContent = status.textContent = '';
   }
@@ -223,7 +227,7 @@
     hint.textContent=selectedSample().hint;
     if(activeDemo===true)return analyze(true);
   };
-  function inputError(index,code,cue) {
+  function inputError(index,code,cue,counts=false) {
     stopDetails();
     const side=index===0?msg('Original','원본'):msg('Revision','수정본');
     const reasons={
@@ -235,14 +239,15 @@
       format:msg('Check the timestamp line in the UTF-8 SRT.','UTF-8 SRT의 시간 표기를 확인하세요.'),
       duration:msg('The end must follow the start.','종료 시각이 시작보다 늦어야 합니다.')
     };
-    note.textContent=side+(cue?' #'+cue:'')+' · '+(reasons[code]||
+    const output=counts?status:note,link=counts?countFix:fix;
+    output.textContent=side+(cue?' #'+cue:'')+' · '+(reasons[code]||
       msg('Could not read this file. Reselect it.','파일을 읽지 못했습니다. 다시 선택하세요.'));
     inputs[index].setAttribute?.('aria-invalid','true');
-    inputs[index].setAttribute?.('aria-describedby','cmp-help diff-status');
-    if(fix){
-      fix.href=index===0?'#cmp-a':'#cmp-b';
-      fix.textContent=msg('Choose file · ', '파일 선택 · ')+side;
-      fix.hidden=false;
+    inputs[index].setAttribute?.('aria-describedby',counts?'cmp-help cmp-status':'cmp-help diff-status');
+    if(link){
+      link.href=index===0?'#cmp-a':'#cmp-b';
+      link.textContent=msg('Choose file · ', '파일 선택 · ')+side;
+      link.hidden=false;
     }
   }
   async function analyze(demo) {
@@ -340,21 +345,47 @@
     status.textContent = msg('Check both UTF-8 SRTs (up to 2 MB each), and use a whole number from 1 to 80.',
       '각 파일은 UTF-8 SRT, 2MB 이하입니다. 초당 글자 수는 1~80 정수로 입력하세요.');
   }
+  function validLimit() {
+    const value=Number(limit.value);
+    if(Number.isInteger(value) && value>=1 && value<=80)return true;
+    status.textContent=msg('Use a whole number from 1 to 80 for characters per second.',
+      '초당 글자 수는 1~80 사이의 정수로 입력하세요.');
+    limit.setAttribute?.('aria-invalid','true');
+    limit.setAttribute?.('aria-describedby','cmp-status');
+    if(countFix){
+      countFix.href='#limit';
+      countFix.textContent=msg('Edit reading speed','초당 글자 수 수정');
+      countFix.hidden=false;
+    }
+    return false;
+  }
   for (const input of inputs) input.onchange = clear;
   by('limit').addEventListener('input',clear);
   by('cmp-run').onclick = async () => {
     clear();
     const id = generation;
     const files = inputs.map(input => input.files[0]);
-    if (files.some(f=>!f)) {
-      status.textContent = msg('Select both files first.','원본과 수정본을 모두 선택하세요.');
-      return;
-    }
+    if(!validLimit())return;
+    const missing=files.findIndex(file=>!file);
+    if(missing!==-1)return inputError(missing,'missing',null,true);
     status.textContent = msg('Reading locally…','기기에서 읽는 중…');
-    try {
-      const texts = await Promise.all(files.map(read));
-      if (id === generation) show(...texts);
-    } catch { if (id === generation) error(); }
+    const texts=[];
+    for(const [index,file] of files.entries()) {
+      try { texts.push(await read(file)); }
+      catch(e) { if(id===generation)inputError(index,e.message,null,true);return; }
+      if(id!==generation)return;
+    }
+    try { show(...texts); }
+    catch {
+      // Identify the failed side only on error. Invalid timestamps are counted normally.
+      for(const [index,text] of texts.entries()) {
+        try { check(text,Number(limit.value)); }
+        catch(e) {
+          if(e.message==='1–10,000')return inputError(index,'count',null,true);
+        }
+      }
+      error();
+    }
   };
   by('cmp-reset').onclick = () => {
     clear();
@@ -363,6 +394,8 @@
     for (const input of inputs) input.value = '';
   };
   by('cmp-example').onclick = () => {
+    clear();
+    if(!validLimit())return;
     by('cmp-reset').onclick();
     const sample = en ? englishSample : exampleSRT;
     try {

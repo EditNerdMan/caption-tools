@@ -38,6 +38,31 @@ for(const lang of ['en','ko']) test(lang+' page with local files, copy, reset an
  click('example');assert.match(report.textContent,/2 → 0/);
  await click('run');assert.equal(report.hidden,true);
  const original=els['cmp-a'], revision=els['cmp-b'];
+ const fix=els['cmp-fix'],status=els['cmp-status'];
+ assert.equal(fix.href,'#cmp-a');
+ original.files=[new Blob([bad])];
+ for(const [input,reason] of [
+   [undefined,/Choose a file|선택하세요/],
+   [new Blob([' ']),/Empty|빈 파일/],
+   [new Blob([Uint8Array.of(255)]),/UTF-8/],
+   [{size:2000001},/2 ?MB/],
+   [new Blob([(cue+'\n\n').repeat(10001)]),/10,000|1만/]
+ ]){
+   revision.files=[input];await click('run');
+   assert.match(status.textContent,reason);
+   assert.match(status.textContent,/Revision|수정본/);
+   assert.doesNotMatch(status.textContent,/Private/);
+   assert.equal(fix.href,'#cmp-b');
+   assert.equal(els['diff-status'].textContent,'');
+   assert.equal(els['cmp-copy'].disabled,true);
+ }
+ revision.files=[new Blob(['invalid timestamp'])];await click('run');
+ assert.equal(fix.hidden,true);
+ assert.match(report.textContent,/Timestamp format  0 → 1|시간 형식  0 → 1/);
+ els.limit.value='1.5';await click('example');
+ assert.equal(fix.href,'#limit');
+ assert.equal(original.files.length,1);
+ els.limit.value='12';els.limit.listener();assert.equal(fix.hidden,true);
  original.files=[new Blob([bad])];revision.files=[new Blob([fixed])];
  await click('run');await click('copy');assert.match(copied,/2 → 0/);assert.ok(!copied.includes('Private'));
  els.limit.listener();assert.ok(els['cmp-copy'].disabled);
