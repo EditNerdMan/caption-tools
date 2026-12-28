@@ -88,3 +88,51 @@ test('export uses visible text only, revokes URLs and ignores late copy feedback
  api.navigator.clipboard=null;await copy.onclick();
  assert.match(feedback.textContent,/save a TXT/);
 });
+
+for(const lang of ['ko','en'])test(lang+' reports the failed side, recovers and distinguishes worker failures',async()=>{
+ const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8'),els={};
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+   els[id]={files:[],addEventListener(){},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ let unavailable=false;
+ class Worker {
+   constructor(){if(unavailable)throw Error('Private worker path')}
+   postMessage(data){
+     const self={postMessage:msg=>this.onmessage({data:msg})};
+     vm.runInNewContext(source,{self,TextEncoder});
+     self.onmessage({data});
+   }
+   terminate(){}
+ }
+ vm.runInNewContext(fs.readFileSync('compare.js','utf8'),{Worker,TextDecoder,
+   inspectCaptions:require('../audit.js').inspectCaptions,
+   document:{documentElement:{lang},getElementById:id=>els[id]}});
+ const run=els['diff-run'].onclick,status=els['diff-status'],fix=els['diff-fix'];
+ const cue='00:00:00,000 --> 00:00:02,000\nPrivate',good=new Blob([cue]);
+ await run();assert.equal(fix.href,'#cmp-a');
+ els['cmp-a'].files=[good];
+ for(const [file,expected] of [
+   [undefined,/Choose a file|파일을 선택/],
+   [new Blob(['  ']),/Empty|빈 파일/],
+   [{size:2000001},/2 ?MB/],
+   [{size:5,arrayBuffer(){throw Error('Private path')}},/Could not read|읽지 못/],
+   [new Blob([Uint8Array.of(255)]),/UTF-8/],
+   [new Blob([cue+'\n\nbad']),/#2 .*UTF-8/],
+   [new Blob([cue.replace('02,000','00,000')]),/#1 .*end|#1 .*종료/],
+   [new Blob([(cue+'\n\n').repeat(10001)]),/10,000|1만/]
+ ]) {
+   els['cmp-b'].files=[file];
+   await run();
+   assert.match(status.textContent,expected);
+   assert.doesNotMatch(status.textContent,/Private/);
+   assert.equal(fix.href,'#cmp-b');
+   assert.equal(els['cmp-b']['aria-invalid'],'true');
+   assert.equal(els['diff-actions'].hidden,true);
+ }
+ els['cmp-b'].files=[good];unavailable=true;await run();
+ assert.match(status.textContent,/Reload|새로고침/);
+ assert.equal(fix.hidden,true);
+ assert.equal(els['cmp-b']['aria-invalid'],undefined);
+ unavailable=false;await run();
+ assert.equal(els['diff-report'].hidden,false);
+ assert.equal(els['cmp-a'].files[0],good);
+});
