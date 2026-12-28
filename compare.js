@@ -32,7 +32,11 @@
     if (/[\0\uFFFD]/.test(text)) throw Error('encoding');
     return text;
   }
-  if (typeof module === 'object') { module.exports = {compare, read}; return; }
+  // The worker numbers change headings; exported text must stay byte-identical.
+  function entries(text) {
+    return Array.from(text.matchAll(/^\d+\. [^\n]+/gm),m=>({start:m.index,title:m[0]}));
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -50,6 +54,32 @@
   const actions=by('diff-actions'), feedback=by('diff-feedback');
   let worker=null, activeDemo=null;
   const visibleReport=()=>!details.hidden && !!details.textContent;
+  const steps=by('diff-steps'),position=by('diff-position');
+  let headings=[],current=-1;
+  function move(step) {
+    if (!visibleReport() || !headings.length) return;
+    const text=details.textContent;
+    if (!step) {
+      current=-1;
+      details.textContent=text;
+      details.scrollTop=0;
+      position.textContent=msg('Report summary','보고서 요약');
+      return;
+    }
+    const n=headings.length;
+    current=current<0?(step>0?0:n-1):(current+step+n)%n;
+    const {start,title}=headings[current];
+    const mark=document.createElement('mark');
+    mark.textContent=title;
+    details.replaceChildren(text.slice(0,start),mark,text.slice(start+title.length));
+    details.scrollTop+=mark.getBoundingClientRect().top-details.getBoundingClientRect().top-12;
+    position.textContent=msg('Entry ','항목 ')+(current+1)+' / '+n+' · '+title.slice(title.indexOf(' ')+1);
+  }
+  if(steps) {
+    by('diff-prev').onclick=()=>move(-1);
+    by('diff-next').onclick=()=>move(1);
+    by('diff-top').onclick=()=>move(0);
+  }
   if(actions) {
     by('diff-copy').onclick=async()=>{
       if(!visibleReport())return;
@@ -87,6 +117,9 @@
     if(worker) worker.terminate();
     worker=null;
     activeDemo=null;
+    current=-1;
+    headings=[];
+    if(steps){steps.hidden=true;position.textContent='';}
     if(actions){actions.hidden=true;feedback.textContent='';}
     if(navigation)navigation.hidden=true;
     if(fix)fix.hidden=true;
@@ -164,6 +197,11 @@
         stopDetails();
         activeDemo=demo;
         details.textContent=data.text;
+        if(steps) {
+          headings=entries(data.text);
+          steps.hidden=headings.length<2;
+          if(!steps.hidden)position.textContent=msg('Entries ','항목 ')+headings.length;
+        }
         details.scrollTop=0;
         details.hidden=false;
         if(navigation)navigation.hidden=false;

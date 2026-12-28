@@ -26,6 +26,7 @@ for (const lang of ['ko','en']) test(lang+' detailed report, review filter, rese
  jobs[0].reply();
  assert.equal(jobs[0].stopped,true);
  assert.equal(els['diff-nav'].hidden,false);
+ assert.equal(els['diff-steps'].hidden,false);
  assert.match(els['diff-status'].textContent,lang==='ko'?/분석 완료.*검토 구간 1건/:/Analysis complete.*1 range needs review/);
  report.scrollTop=150;
  assert.match(report.textContent,/120 ms/);
@@ -33,6 +34,7 @@ for (const lang of ['ko','en']) test(lang+' detailed report, review filter, rese
  assert.doesNotMatch(report.textContent,/Ready|Open the gate/);
  toggle.checked=true;await toggle.onchange();jobs[1].reply();
  assert.equal(report.scrollTop,0);
+ assert.equal(els['diff-steps'].hidden,true);
  assert.match(els['diff-status'].textContent,lang==='ko'?/검토 대상만/:/Review only/);
  assert.doesNotMatch(report.textContent,/2\. (Merge|병합)/);
  assert.match(report.textContent,lang==='ko'?/검토 대상만/:/Review only/);
@@ -42,6 +44,7 @@ for (const lang of ['ko','en']) test(lang+' detailed report, review filter, rese
  els['cmp-reset'].onclick();jobs[2].reply();
  assert.equal(jobs[2].stopped,true);
  assert.equal(els['diff-nav'].hidden,true);
+ assert.equal(els['diff-position'].textContent,'');
  assert.equal(report.hidden,true);
  assert.equal(report.textContent,'');
  assert.equal(toggle.checked,false);
@@ -135,4 +138,14 @@ for(const lang of ['ko','en'])test(lang+' reports the failed side, recovers and 
  unavailable=false;await run();
  assert.equal(els['diff-report'].hidden,false);
  assert.equal(els['cmp-a'].files[0],good);
+});
+
+test('entry navigation indexes numbered headings only, including long reports',()=>{
+ const {entries}=require('../compare.js');
+ const text='Caption Diff\n#2 / #3 · Overlap\n\n1. 문구\n원본 #1\n\n2. Timing\n00:00:01,000';
+ assert.deepEqual(entries(text).map(x=>x.title),['1. 문구','2. Timing']);
+ const large=Array.from({length:10000},(_,i)=>(i+1)+'. Timing\nOriginal #'+(i+1)).join('\n\n');
+ const last=entries(large).at(-1);
+ assert.equal(large.slice(last.start),'10000. Timing\nOriginal #10000');
+ assert.deepEqual(entries('No changes'),[]);
 });
