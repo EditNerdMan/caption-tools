@@ -1,12 +1,22 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free SRT subtitle checker for overlaps and reading speed | EditNerdMan</title><meta name="description" content="Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required."><link rel="canonical" href="https://editnerdman.github.io/caption-tools/check-en.html"><meta name="author" content="EditNerdMan"><meta property="og:title" content="Free SRT subtitle checker for overlaps and reading speed | EditNerdMan"><meta property="og:description" content="Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required."><meta property="og:url" content="https://editnerdman.github.io/caption-tools/check-en.html"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://editnerdman.github.io/caption-tools/share-caption-check.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="EditNerdMan Caption Check, a free SRT subtitle checker"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" hreflang="ko" href="https://editnerdman.github.io/caption-tools/check.html"><link rel="alternate" hreflang="en" href="https://editnerdman.github.io/caption-tools/check-en.html"><link rel="alternate" hreflang="x-default" href="https://editnerdman.github.io/caption-tools/check.html"><link rel="icon" href="mark.svg"><style>
 body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 system-ui;color:#162330;word-break:keep-all}nav,div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}a{color:#214edb}h1{font-size:clamp(32px,5vw,55px);letter-spacing:-.05em;margin-bottom:0}textarea,pre{width:100%;padding:20px;box-sizing:border-box;border-radius:14px;border:1px solid #b1bec8;font:16px/1.6 monospace}pre{background:#162330;color:#95f6d8;white-space:pre-wrap;min-height:86px}button,input{padding:10px;border-radius:8px;font:inherit;border:1px solid #bbb;max-width:90%}button{cursor:pointer;background:white}#run{background:#214edb;color:white}div{margin:14px 0}small{color:#4a5968}
+#challenge{background:#101125;color:white;padding:clamp(16px,4vw,36px);border-radius:20px;margin:24px 0;display:grid;grid-template-columns:minmax(140px,230px) 1fr;gap:26px;align-items:center}#challenge video{border-radius:14px;width:100%;display:block}#challenge h2{font-size:clamp(25px,4vw,38px);line-height:1.12;margin:8px 0}#challenge button{background:#d5ff4b;color:#101125;border:0;font-weight:700}#challenge a{color:#bdf4ee}#challenge pre{font-size:14px;padding:12px;overflow-wrap:anywhere}#challenge article{min-width:0}@media(max-width:620px){#challenge{grid-template-columns:1fr;gap:10px}#challenge video{width:170px;margin:auto}}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
+<p><a href="#challenge">Try the 200 ms timing challenge ↓</a> · Export an SRT from Premiere 2026 or any editor.</p>
 <div><input type="file" accept=".srt,text/plain" id="file" aria-label="SRT"><button id="demo">Restore example</button></div>
 <textarea id="source" rows="9" aria-label="SRT" spellcheck="false" autocomplete="off"></textarea>
 <div><label><span id="rate">Characters per second</span> <input id="limit" type="number" min="1" max="80" value="12"></label><button id="run">Check</button><button id="clear">Clear</button></div>
 <pre id="out" aria-live="polite"></pre>
+<section id="challenge" aria-labelledby="challenge-name"><video controls playsinline preload="metadata" width="1080" style="aspect-ratio:9/16" aria-label="Illustrated timing example. Full explanation follows." src="caption-check-en.mp4#t=0.1"></video><article>
+<strong style="color:#d5ff4b">EDITNERDMAN / 27 SEC</strong><h2 id="challenge-name">Can you spot the overlap?</h2>
+<p>Daybreak ends at 3.0 s. First light runs from 2.8 to 3.3 s. Both cues overlap for 200 ms. The second shows 11 characters in half a second. Compare a manual edit to 3.0–4.0 s at a limit of 12 characters per second.</p>
+<button id="original">Before</button> <button id="revision">After</button>
+<pre id="sampleReport" aria-live="polite"></pre>
+<p>Check against the dialogue before retiming your own captions. This example leaves your input above untouched.</p>
+<a href="https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=field-test.md">Share your sample result on GitHub ↗</a> · Public replies only. Keep client files private.
+</article></section>
 <p id="panel">You can also check captions with the free panel for Premiere Pro 27.0 or later. <a href="https://github.com/EditNerdMan/premiere-caption-check/releases/latest">Download the latest version ↗</a> · <a href="https://github.com/EditNerdMan/premiere-caption-check">Repository ↗</a><br>Something wrong with a result? <a href="https://github.com/EditNerdMan/caption-tools/issues/new?template=collaboration.md">Ask a question or report a problem ↗</a> Reports are public, so please do not post your original SRT.</p>
 <small id="note">Numbers refer to block order. The default 12 characters per second is a review threshold. Up to 2 MB and 10,000 cues.</small>
 <p><a href="repair-en.html">SRT subtitle repair tool ↗</a>　 ·　<a href="duration-en.html">Caption duration calculator ↗</a></p><p><a id="guide" href="guide.html#en">Premiere 체험판과 사용 안내 →</a></p>
@@ -19,5 +29,14 @@ el('source').oninput=el('limit').oninput=()=>el('out').textContent='';
 el('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;el('source').value='';el('out').textContent='';try{if(f.size>2000000)throw Error();const s=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());if(el('file').files[0]!==f)return;el('source').value=s;run()}catch{el('out').textContent='UTF-8 SRT · 2 MB max'}};
 el('clear').onclick=()=>{el('file').value=el('source').value=el('out').textContent=''};
 el('demo').onclick=()=>{el('file').value='';el('source').value=englishSample;run()};
+function sampleResult(revised){
+ const s=revised?englishSample.replace('02,800','03,000').replace('03,300','04,000'):englishSample;
+ el('sampleReport').textContent=(revised?'After · ':'Before · ')+explain(inspectCaptions(s,12),true);
+ el('revision').setAttribute('aria-pressed',String(revised));
+ el('original').setAttribute('aria-pressed',String(!revised));
+}
+el('original').onclick=()=>sampleResult(false);
+el('revision').onclick=()=>sampleResult(true);
+sampleResult(false);
 el('run').onclick=run;el('demo').onclick();
 </script><footer><p><a href="https://www.youtube.com/@EditNerdMan">Caption fixes on YouTube: EditNerdMan</a></p></footer></body></html>
