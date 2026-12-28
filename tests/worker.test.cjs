@@ -197,6 +197,7 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
    assert.ok(html.includes('value="'+key+'"'));
    picker.value=key;await picker.onchange();
    assert.match(report.textContent,re);
+   assert.equal(els['diff-issue'].hidden,false);
    assert.match(els['diff-source'].textContent,/Fictional sample|가상 예시/);
    assert.doesNotMatch(report.textContent,/Private|Ready|Platform|gate now|출발할/);
    assert.equal(els['cmp-a'].files[0],file);
@@ -208,9 +209,11 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
  const previous=report.textContent;
  picker.value='shift';await picker.onchange();
  assert.equal(report.textContent,previous);
+ assert.equal(els['diff-issue'].hidden,true);
  assert.match(els['diff-source'].textContent,/Selected files · Review only|선택 파일 · 검토 대상만/);
  els['cmp-reset'].onclick();
  assert.equal(els['diff-source'].textContent,'');
+ assert.equal(els['diff-issue'].hidden,true);
  assert.equal(picker.value,'gap');
  assert.match(els['diff-hint'].textContent,/120/);
 });
@@ -253,5 +256,19 @@ for (const lang of ['en','ko']) test(lang+' public sample links allow only one k
    assert.equal(invalid['diff-report'].textContent,undefined);
    await invalid['diff-share'].onclick();
    assert.equal(copied,canonical.replace('shift','gap'));
+ }
+});
+
+test('sample feedback opens a fixed public form without referring URLs or report data',()=>{
+ for(const file of ['check.html','check-en.html']){
+   const html=fs.readFileSync(file,'utf8');
+   const block=html.match(/<p id="diff-issue" hidden>([\s\S]*?)<\/p>/)[1];
+   const link=block.match(/<a [^>]+>/)[0];
+   assert.equal(link.match(/href="([^"]+)"/)[1],'https://github.com/EditNerdMan/premiere-caption-check/issues/new?template=caption-diff.md');
+   assert.match(link,/referrerpolicy="no-referrer"/);
+   assert.match(link,/rel="noopener noreferrer"/);
+   assert.match(link,/aria-describedby="diff-privacy"/);
+   assert.match(block,/<small id="diff-privacy">/);
+   assert.match(block,/public GitHub issue|GitHub 공개 이슈/);
  }
 });

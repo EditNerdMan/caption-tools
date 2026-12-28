@@ -61,7 +61,7 @@
   const navigation=by('diff-nav'),fix=by('diff-fix');
   const actions=by('diff-actions'), feedback=by('diff-feedback');
   let worker=null, activeDemo=null, reportName='';
-  const exportSource=by('diff-source');
+  const exportSource=by('diff-source'),sampleIssue=by('diff-issue');
   const visibleReport=()=>!details.hidden && !!details.textContent;
   const steps=by('diff-steps'),position=by('diff-position');
   let headings=[],current=-1;
@@ -157,6 +157,7 @@
     activeDemo=null;
     reportName='';
     if(exportSource)exportSource.textContent='';
+    if(sampleIssue)sampleIssue.hidden=true;
     current=-1;
     headings=[];
     if(jump){jump.hidden=true;setEntry('');range.textContent='';}
@@ -301,6 +302,7 @@
         details.hidden=false;
         if(navigation)navigation.hidden=false;
         if(actions)actions.hidden=false;
+        if(sampleIssue)sampleIssue.hidden=!demo;
         const count=data.counts.review;
         const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:msg('Selected files','선택 파일');
         const scope=review?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
