@@ -60,7 +60,8 @@
   const details=by('diff-report'), note=by('diff-status');
   const navigation=by('diff-nav'),fix=by('diff-fix');
   const actions=by('diff-actions'), feedback=by('diff-feedback');
-  let worker=null, activeDemo=null;
+  let worker=null, activeDemo=null, reportName='';
+  const exportSource=by('diff-source');
   const visibleReport=()=>!details.hidden && !!details.textContent;
   const steps=by('diff-steps'),position=by('diff-position');
   let headings=[],current=-1;
@@ -138,8 +139,7 @@
         url=URL.createObjectURL(file);
         const link=document.createElement('a');
         link.href=url;
-        link.download=['caption-diff',en?'en':'ko',activeDemo?'sample':'files',
-          by('diff-only').checked?'review':'all'].join('-')+'.txt';
+        link.download=reportName;
         document.body.appendChild(link);
         try { link.click(); } finally { link.remove(); }
         feedback.textContent=msg('TXT download requested.','TXT 다운로드를 요청했습니다.');
@@ -155,6 +155,8 @@
     if(worker) worker.terminate();
     worker=null;
     activeDemo=null;
+    reportName='';
+    if(exportSource)exportSource.textContent='';
     current=-1;
     headings=[];
     if(jump){jump.hidden=true;setEntry('');range.textContent='';}
@@ -257,7 +259,9 @@
         '분석 도구를 실행하지 못했습니다. 새로고침하거나 위의 집계 비교를 이용하세요.');
     };
     note.textContent=msg('Comparing on this device…','이 기기에서 비교하는 중…');
-    const texts=demo?selectedSample().pair:[];
+    const scenario=demo?key():null;
+    const review=by('diff-only').checked;
+    const texts=demo?samples[scenario].pair:[];
     if(!demo)for(let index=0;index<files.length;index++) {
       try { texts.push(await read(files[index])); }
       catch(error) { if(id===generation)inputError(index,error.message);return; }
@@ -298,12 +302,15 @@
         if(navigation)navigation.hidden=false;
         if(actions)actions.hidden=false;
         const count=data.counts.review;
-        const source=demo?msg('Sample','예시')+' · '+selectedSample().label:msg('Selected files','선택 파일');
-        const scope=by('diff-only').checked?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
+        const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:msg('Selected files','선택 파일');
+        const scope=review?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
+        if(exportSource)exportSource.textContent=source+' · '+scope;
+        const tag=demo?(scenario==='gap'?'sample':'sample-'+scenario):'files';
+        reportName=['caption-diff',en?'en':'ko',tag,review?'review':'all'].join('-')+'.txt';
         const summary=msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
         note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
       };
-      job.postMessage({before,after,language:en?'en':'ko',view:by('diff-only').checked?'review':'all'});
+      job.postMessage({before,after,language:en?'en':'ko',view:review?'review':'all'});
     } catch { fail(); }
   }
   by('diff-run').onclick=()=>analyze(false);

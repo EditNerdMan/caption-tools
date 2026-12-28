@@ -197,6 +197,7 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
    assert.ok(html.includes('value="'+key+'"'));
    picker.value=key;await picker.onchange();
    assert.match(report.textContent,re);
+   assert.match(els['diff-source'].textContent,/Fictional sample|가상 예시/);
    assert.doesNotMatch(report.textContent,/Private|Ready|Platform|gate now|출발할/);
    assert.equal(els['cmp-a'].files[0],file);
  }
@@ -207,7 +208,9 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
  const previous=report.textContent;
  picker.value='shift';await picker.onchange();
  assert.equal(report.textContent,previous);
+ assert.match(els['diff-source'].textContent,/Selected files · Review only|선택 파일 · 검토 대상만/);
  els['cmp-reset'].onclick();
+ assert.equal(els['diff-source'].textContent,'');
  assert.equal(picker.value,'gap');
  assert.match(els['diff-hint'].textContent,/120/);
 });
