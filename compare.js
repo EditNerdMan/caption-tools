@@ -261,7 +261,7 @@
     };
     note.textContent=msg('Comparing on this device…','이 기기에서 비교하는 중…');
     const scenario=demo?key():null;
-    const review=by('diff-only').checked;
+    const view=by('diff-summary')?.checked?'summary':by('diff-only').checked?'review':'all';
     const texts=demo?samples[scenario].pair:[];
     if(!demo)for(let index=0;index<files.length;index++) {
       try { texts.push(await read(files[index])); }
@@ -305,14 +305,15 @@
         if(sampleIssue)sampleIssue.hidden=!demo;
         const count=data.counts.review;
         const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:msg('Selected files','선택 파일');
-        const scope=review?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
+        const scope=view==='summary'?msg('Summary only','요약만'):
+          view==='review'?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
         if(exportSource)exportSource.textContent=source+' · '+scope;
         const tag=demo?(scenario==='gap'?'sample':'sample-'+scenario):'files';
-        reportName=['caption-diff',en?'en':'ko',tag,review?'review':'all'].join('-')+'.txt';
+        reportName=['caption-diff',en?'en':'ko',tag,view].join('-')+'.txt';
         const summary=msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
         note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
       };
-      job.postMessage({before,after,language:en?'en':'ko',view:review?'review':'all'});
+      job.postMessage({before,after,language:en?'en':'ko',view});
     } catch { fail(); }
   }
   by('diff-run').onclick=()=>analyze(false);
@@ -325,7 +326,10 @@
       analyze(true);
     }
   }
-  by('diff-only').onchange=()=>{if(activeDemo!==null)return analyze(activeDemo);};
+  const views=['diff-all','diff-only','diff-summary'].map(by).filter(Boolean);
+  for(const input of views)input.onchange=()=>{
+    if(input.checked && activeDemo!==null)return analyze(activeDemo);
+  };
   function show(a,b) {
     result.textContent = compare(a,b,Number(by('limit').value),en);
     result.hidden = copy.disabled = false;
@@ -354,7 +358,7 @@
   };
   by('cmp-reset').onclick = () => {
     clear();
-    by('diff-only').checked=false;
+    for(const input of views)input.checked=input===by('diff-all');
     if(picker){picker.value='gap';hint.textContent=samples.gap.hint;}
     for (const input of inputs) input.value = '';
   };

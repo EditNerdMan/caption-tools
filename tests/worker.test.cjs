@@ -48,6 +48,8 @@ for (const lang of ['ko','en']) test(lang+' detailed report, review filter, rese
  assert.equal(report.hidden,true);
  assert.equal(report.textContent,'');
  assert.equal(toggle.checked,false);
+ assert.equal(els['diff-all'].checked,true);
+ assert.equal(els['diff-summary'].checked,false);
  els['cmp-a'].files=[new Blob(['bad'])];
  await els['diff-run'].onclick();jobs[3].reply();
  assert.equal(report.hidden,true);
@@ -202,6 +204,13 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
    assert.doesNotMatch(report.textContent,/Private|Ready|Platform|gate now|출발할/);
    assert.equal(els['cmp-a'].files[0],file);
  }
+ const summary=els['diff-summary'];
+ summary.checked=true;await summary.onchange();
+ assert.match(els['diff-source'].textContent,/Summary only|요약만/);
+ assert.match(report.textContent,/Internal gap 1|중간 공백 1/);
+ assert.doesNotMatch(report.textContent,/#|120 ms|00:00|Private/);
+ assert.equal(els['diff-steps'].hidden,true);
+ summary.checked=false;
  els['diff-only'].checked=true;await els['diff-only'].onchange();
  picker.value='split';await picker.onchange();
  assert.match(report.textContent,/No ranges flagged|검토 대상 없음/);
