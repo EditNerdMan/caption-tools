@@ -37,6 +37,7 @@
     result.textContent = status.textContent = '';
   }
   const details=by('diff-report'), note=by('diff-status');
+  const navigation=by('diff-nav');
   const actions=by('diff-actions'), feedback=by('diff-feedback');
   let worker=null, activeDemo=null;
   const visibleReport=()=>!details.hidden && !!details.textContent;
@@ -78,6 +79,7 @@
     worker=null;
     activeDemo=null;
     if(actions){actions.hidden=true;feedback.textContent='';}
+    if(navigation)navigation.hidden=true;
     details.hidden=true;
     details.textContent=note.textContent='';
   }
@@ -112,10 +114,15 @@
         stopDetails();
         activeDemo=demo;
         details.textContent=data.text;
+        details.scrollTop=0;
         details.hidden=false;
+        if(navigation)navigation.hidden=false;
         if(actions)actions.hidden=false;
-        note.textContent=(demo?msg('Sample · ','예시 · '):msg('Selected files · ','선택 파일 · '))+
-          msg('Review ranges ','검토 구간 ')+data.counts.review;
+        const count=data.counts.review;
+        const source=demo?msg('Sample','예시'):msg('Selected files','선택 파일');
+        const scope=by('diff-only').checked?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
+        const summary=msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
+        note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
       };
       job.postMessage({before,after,language:en?'en':'ko',view:by('diff-only').checked?'review':'all'});
     } catch { fail(); }
