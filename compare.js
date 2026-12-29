@@ -200,7 +200,7 @@
     const end=has('trim')||has('extend')?clock(r.newEnd).replace('.',','):r.b;
     const timing=has('format')?r.a+' --> '+end:
       end===r.b?r.timing:r.timing.replace(/(-->[ \t]*)[\d:,.]+/,'$1'+end);
-    const text=has('space')?r.text.map(line=>/[<>{}]/.test(line)?line:line.replace(/[ \t]+/g,' ').trim()):r.text;
+    const text=playbackLines(r,!original);
     return [...(id===null?[]:[id]),timing,...text];
   }
   function renderRepair(plan) {
@@ -212,7 +212,44 @@
     }
     return lines.join('\n');
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff, repairPlan, renderRepair}; return; }
+  function playbackLines(row,edited) {
+    if(!edited||!row.selected.has('space'))return row.text;
+    return row.text.map(line=>/[<>{}]/.test(line)?line:line.replace(/[ \t]+/g,' ').trim());
+  }
+  function cueEnd(row,edited) {
+    return edited&&(row.selected.has('trim')||row.selected.has('extend'))?row.newEnd:row.end;
+  }
+  // Prefix maxima allow overlapping cues, including a long cue under many short ones.
+  function playbackIndex(rows) {
+    let max=0;
+    return rows.slice().sort((a,b)=>a.start-b.start||a.n-b.n).map(row=>{
+      max=Math.max(max,row.end,row.newEnd||0);
+      return {row,max};
+    });
+  }
+  function playingAt(index,t,edited) {
+    let lo=0,hi=index.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>1;
+      if(index[mid].row.start<=t)lo=mid+1;
+      else hi=mid;
+    }
+    const active=[];
+    for(let i=lo-1;i>=0&&index[i].max>t;i--){
+      const r=index[i].row;
+      if(t<cueEnd(r,edited))active.push(r);
+    }
+    return active.reverse();
+  }
+  function loopRange(start,end,duration) {
+    if(!Number.isFinite(duration)||start>=duration||start<0||end<=start)return null;
+    return [Math.max(0,start-1000),Math.min(duration,end+1000)];
+  }
+  function frameTime(t,fps,dir,duration) {
+    const rate=({'23.976':24000/1001,'29.97':30000/1001,'59.94':60000/1001})[fps]||Number(fps);
+    return Math.max(0,Math.min(duration,t+dir/rate));
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff, repairPlan, renderRepair, playbackIndex, playingAt, playbackLines, cueEnd, loopRange, frameTime}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -222,7 +259,188 @@
     space:msg('Whitespace','공백·빈 줄'),trim:msg('Shorten overlap','겹침 단축'),extend:msg('Extend duration','노출 연장')
   };
   let plan=null;
+  const cp=k=>by('cp-'+k);
+  const media=cp('video');
+  const hasPlayer=typeof media?.play==='function';
+  let movie='',animation=0,screen=null,focusSpan=null,looping=false,lastText='',lastTick=-1;
+  function clearScreen(){
+    screen=null;
+    focusSpan=null;
+    looping=false;
+    if(!hasPlayer)return;
+    cp('lines').textContent=cp('stats').textContent=cp('mode').textContent=cp('notice').textContent='';
+    for(const k of ['before','after','loop','replay']){
+      cp(k).disabled=true;
+      cp(k).setAttribute('aria-pressed','false');
+    }
+    cp('input').setAttribute('aria-pressed','false');
+    lastText='';
+  }
+  function updateScreen(force=false){
+    if(!movie||!Number.isFinite(media.duration))return;
+    const t=Math.floor(media.currentTime*1000+.001);
+    if(!force&&lastTick===t)return;
+    lastTick=t;
+    cp('clock').textContent=clock(t);
+    if(!screen)return;
+    const active=playingAt(screen.index,t,screen.edited);
+    const key=active.length+'|'+active.slice(0,4).map(r=>r.n).join(',');
+    if(!force&&lastText===key)return;
+    lastText=key;
+    const lines=[],stats=[];
+    for(const r of active.slice(0,4)){
+      const text=playbackLines(r,screen.edited).join('\n').replace(/<[^>]*>/g,'');
+      const ms=cueEnd(r,screen.edited)-r.start;
+      const speed=Array.from(text.normalize().replace(/\s+/g,' ').trim()).length*1000/ms;
+      lines.push(text);
+      stats.push('#'+r.n+' · '+(ms/1000).toFixed(3)+' s · '+speed.toFixed(1)+msg(' char/s','자/초'));
+    }
+    if(active.length>4)stats.push('+'+(active.length-4));
+    cp('lines').textContent=lines.join('\n');
+    cp('stats').textContent=stats.join('\n')||msg('No active cue','표시 중인 자막 없음');
+  }
+  function setScreen(kind,index,label,edited=false){
+    screen={kind,index,edited};
+    cp('mode').textContent=label;
+    cp('notice').textContent='';
+    for(const k of ['before','after']){
+      cp(k).disabled=kind==='input'||kind==='revision';
+      cp(k).setAttribute('aria-pressed',String(!cp(k).disabled&&edited===(k==='after')));
+    }
+    cp('input').setAttribute('aria-pressed',String(kind==='input'));
+    updateScreen(true);
+  }
+  function inputScreen(){
+    clearScreen();
+    if(!movie)return;
+    const source=by('source').value;
+    try {
+      const {rows}=repairPlan(source);
+      const sample=source===(en?englishSample:exampleSRT);
+      setScreen('input',playbackIndex(rows),sample?msg('Sample SRT','가상 예시'):msg('SRT input','입력 자막'));
+    }catch{
+      cp('notice').textContent=msg('Load a valid SRT above to preview captions.','위에서 정상 SRT를 불러오세요.');
+    }
+  }
+  function repairScreen(edited=true){
+    if(!movie||!plan)return;
+    if(screen?.kind!=='repair')clearScreen();
+    plan.playback??=playbackIndex(plan.rows);
+    const name=plan.kind==='sample'?msg('Sample','예시'):msg('Repair','복구');
+    setScreen('repair',plan.playback,name+' · '+(edited?msg('After','수정 후'):msg('Before','수정 전')),edited);
+  }
+  function comparisonScreen(after){
+    if(!movie||!session||current<0)return;
+    const stage=chart.items[current].stage;
+    const offset=stage*2+Number(after);
+    const sourceIndex=session.sources.length===2?Number(after):[0,2,2,1][offset];
+    try{
+      session.playback[sourceIndex]??=playbackIndex(repairPlan(session.sources[sourceIndex]).rows);
+      setScreen('diff',session.playback[sourceIndex],chart.names[offset],after);
+    }catch{
+      clearScreen();
+      cp('notice').textContent=msg('Cannot preview this SRT.','해당 SRT를 미리 볼 수 없습니다.');
+    }
+  }
+  function setLoop(value){
+    looping=!!value;
+    cp('loop').setAttribute('aria-pressed',String(looping));
+  }
+  function targetSpan(start,end){
+    if(!movie)return;
+    focusSpan=loopRange(start,end,media.duration*1000);
+    cp('loop').disabled=cp('replay').disabled=!focusSpan;
+    if(!focusSpan){
+      setLoop(false);
+      media.pause();
+      cp('notice').textContent=msg('Range outside the video.','영상 길이를 벗어난 구간입니다.');
+      return;
+    }
+    cp('notice').textContent='';
+    media.currentTime=(looping?focusSpan[0]:start)/1000;
+    updateScreen(true);
+  }
+  function playRange(){
+    if(!focusSpan)return;
+    media.currentTime=focusSpan[0]/1000;
+    const url=movie;
+    media.play().catch(()=>{if(movie===url)cp('notice').textContent=msg('Press play to resume.','재생 버튼을 누르세요.');});
+  }
+  function playbackTick(){
+    if(!movie||media.paused)return;
+    if(looping&&focusSpan&&!media.seeking&&media.currentTime*1000>=focusSpan[1])media.currentTime=focusSpan[0]/1000;
+    updateScreen();
+    animation=requestAnimationFrame(playbackTick);
+  }
+  function releaseMovie(){
+    if(!hasPlayer)return;
+    cancelAnimationFrame(animation);
+    const old=movie;
+    movie='';
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+    if(old)URL.revokeObjectURL(old);
+    clearScreen();
+    cp('board').hidden=true;
+    cp('clock').textContent='';
+    cp('close').disabled=true;
+    cp('pin').checked=false;
+    by('player').classList.remove('pinned');
+  }
+  if(hasPlayer){
+    cp('close').disabled=true;
+    cp('close').onclick=()=>{releaseMovie();cp('file').value='';};
+    cp('pin').onchange=()=>by('player').classList.toggle('pinned',cp('pin').checked);
+    cp('file').onchange=()=>{
+      const file=cp('file').files[0];
+      releaseMovie();
+      if(!file)return;
+      if(/\.(m3u8?|mpd|pls)$/i.test(file.name)||/mpegurl|dash\+xml/i.test(file.type)){
+        cp('file').value='';
+        cp('notice').textContent=msg('Choose a local video file, not a playlist.','재생 목록 대신 로컬 영상 파일을 선택하세요.');
+        return;
+      }
+      movie=URL.createObjectURL(file);
+      cp('close').disabled=false;
+      cp('notice').textContent=msg('Opening video locally…','기기에서 영상 여는 중…');
+      media.src=movie;
+    };
+    media.onerror=()=>{
+      if(!movie||!media.error)return;
+      cp('close').click();
+      cp('notice').textContent=msg('Cannot play this file. Try an H.264 MP4.','재생할 수 없는 파일입니다. H.264 MP4를 사용해 보세요.');
+    };
+    media.onloadedmetadata=()=>{
+      if(!movie||media.currentSrc!==movie)return;
+      cp('board').hidden=false;
+      cp('notice').textContent='';
+      if(plan)repairScreen();
+      else if(session&&current>=0)comparisonScreen(!!chart.items[current].after);
+      else inputScreen();
+      updateScreen(true);
+    };
+    media.onplay=()=>{cancelAnimationFrame(animation);playbackTick();};
+    media.onpause=()=>{cancelAnimationFrame(animation);updateScreen(true);};
+    media.onended=()=>{if(looping&&focusSpan)playRange();};
+    media.onseeked=media.ontimeupdate=()=>updateScreen();
+    cp('input').onclick=inputScreen;
+    for(const k of ['before','after'])cp(k).onclick=()=>{
+      if(screen?.kind==='diff')comparisonScreen(k==='after');
+      else repairScreen(k==='after');
+    };
+    for(const k of ['back','forward'])cp(k).onclick=()=>{
+      media.pause();
+      setLoop(false);
+      media.currentTime=frameTime(media.currentTime,cp('fps').value,k==='back'?-1:1,media.duration);
+    };
+    cp('loop').onclick=()=>{setLoop(!looping);if(looping)playRange();};
+    cp('replay').onclick=playRange;
+    window.addEventListener('pagehide',e=>{if(!e.persisted)releaseMovie();});
+  }
+
   function clearRepair() {
+    if(screen?.kind==='repair')clearScreen();
     plan=null;
     if(!repairEl('body'))return;
     repairEl('body').hidden=true;
@@ -247,7 +465,19 @@
       const box=document.createElement('div'),title=document.createElement('strong');
       box.className='fix-row';
       title.textContent='#'+r.n+(r.requested?msg(' · Needs changes',' · 수정 필요'):'');
-      box.append(title,document.createElement('br'));
+      box.append(title);
+      const watch=document.createElement('button');
+      watch.type='button';
+      watch.textContent=msg('Preview #','영상 보기 #')+r.n;
+      watch.onclick=()=>{
+        if(!movie)cp('file').focus();
+        else {
+          repairScreen();
+          targetSpan(r.start,Math.max(r.end,r.newEnd||0));
+        }
+        if(!cp('pin').checked||getComputedStyle(by('player')).position!=='sticky')by('player').scrollIntoView();
+      };
+      box.append(watch,document.createElement('br'));
       const pair=document.createElement('div'),before=document.createElement('pre'),after=document.createElement('pre');
       pair.className='fix-pair';
       const preview=()=>{
@@ -265,6 +495,7 @@
         input.onchange=()=>{
           if(input.checked)r.selected.add(k);
           else r.selected.delete(k);
+          repairScreen();
           preview();
           refreshRepair();
         };
@@ -307,6 +538,7 @@
     repairEl('filter').value=requests.length?'request':'all';
     if(kind==='review')for(const r of plan.rows)if(!r.requested)r.selected.clear();
     filterRepair();
+    repairScreen();
   }
   function downloadRepair(log) {
     const message=repairEl('message');
@@ -351,6 +583,7 @@
     for(const id of ['basic','none'])repairEl(id).onclick=()=>{
       for(const r of plan.rows)r.selected=new Set(id==='basic'?r.changes.filter(k=>k==='number'||k==='format'):[]);
       repairPage();
+      repairScreen();
     };
     repairEl('srt').onclick=()=>downloadRepair(false);
     repairEl('log').onclick=()=>downloadRepair(true);
@@ -393,10 +626,11 @@
       catch { out.textContent=msg('Use 1–10,000 cues and up to 2,000,000 UTF-16 code units.',
         '자막 1~10,000개, UTF-16 코드 단위 2,000,000개 이하로 입력하세요.'); }
     }
-    source.oninput=cancel;
+    source.oninput=()=>{cancel();if(movie)inputScreen();};
     limit.oninput=()=>{out.textContent='';};
     file.onchange=async ()=>{
       clearRepair();
+      if(screen?.kind==='input')clearScreen();
       const id=++revision,selected=file.files[0];
       if(repairEl('run'))repairEl('run').disabled=!!selected;
       runButton.disabled=!!selected;
@@ -422,10 +656,11 @@
       runButton.disabled=false;
       if(repairEl('run'))repairEl('run').disabled=false;
       source.value=text;
+      if(movie)inputScreen();
       inspect();
     };
-    by('clear').onclick=()=>{cancel();source.value='';};
-    by('demo').onclick=()=>{cancel();source.value=en?englishSample:exampleSRT;inspect();};
+    by('clear').onclick=()=>{cancel();source.value='';if(movie)clearScreen();};
+    by('demo').onclick=()=>{cancel();source.value=en?englishSample:exampleSRT;inspect();if(movie)inputScreen();};
     runButton.onclick=inspect;
     by('demo').onclick();
   }
@@ -481,6 +716,7 @@
   const choice=rv('status'),memo=rv('note');
   function resetReview() {
     if(plan?.kind==='review')clearRepair();
+    if(screen?.kind==='diff'||screen?.kind==='revision')clearScreen();
     session=null;
     if(!reviewPanel)return;
     reviewPanel.hidden=true;
@@ -544,7 +780,7 @@
   }
   function beginReview(texts,view) {
     if(!reviewPanel||!chart||!pro)return;
-    const active=session={revision:texts[1],events:[],latest:new Map(),page:0,view,
+    const active=session={revision:texts[1],sources:texts,playback:[],events:[],latest:new Map(),page:0,view,
       labels:Object.fromEntries(Array.from(choice.options,o=>[o.value,o.textContent]))};
     reviewPanel.hidden=false;
     rv('save').disabled=rv('load').disabled=true;
@@ -725,6 +961,19 @@
         return;
       }
       chart.cursor=t;
+      if(movie){
+        setLoop(false);
+        if(t<media.duration*1000){
+          cp('notice').textContent='';
+          if(session&&chart&&current<0){
+            try{
+              session.playback[1]??=playbackIndex(repairPlan(session.revision).rows);
+              setScreen('revision',session.playback[1],chart.names.at(-1));
+            }catch{clearScreen();}
+          }
+          media.currentTime=t/1000;
+        }else cp('notice').textContent=msg('Range outside the video.','영상 길이를 벗어난 구간입니다.');
+      }
       windowAt(t,Math.min(10000,chart.view.high-chart.view.low));
     };
     time.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();control('seek').click();}};
@@ -856,7 +1105,7 @@
       const rect=track.getBoundingClientRect();
       const lane=Math.floor((event.clientY-rect.top-top)/rowHeight);
       const index=hit(chart.painted[lane]||[],event.clientX-rect.left,current);
-      if(index>=0)move(0,index,true);
+      if(index>=0)move(0,index,true,lane%2===1);
     };
   }
   function setEntry(value) {
@@ -864,12 +1113,13 @@
     number.value=value;
     number.removeAttribute?.('aria-invalid');
   }
-  function move(step,target,keepView=false) {
+  function move(step,target,keepView=false,after) {
     if (!visibleReport() || !headings.length) return;
     const text=details.textContent;
     if (!step && target===undefined) {
       setEntry('');
       current=-1;
+      if(screen?.kind==='diff'||screen?.kind==='revision')clearScreen();
       syncReview();
       draw();
       details.textContent=text;
@@ -880,6 +1130,15 @@
     const n=headings.length;
     current=target ?? (current<0?(step>0?0:n-1):(current+step+n)%n);
     if(chart&&pro) {
+      if(movie&&session){
+        const item=chart.items[current];
+        const side=after??!!item.after;
+        const range=side?item.after:item.before;
+        if(range){
+          comparisonScreen(side);
+          targetSpan(milliseconds(range.start),milliseconds(range.end));
+        }
+      }
       if(!chart.visible.has(current)){filter.value='all';refreshFilter();}
       chart.cursor=null;
       const t=chart.starts[current],{low,high}=chart.view;

@@ -1,6 +1,21 @@
 # EditNerdMan Caption Tools
 **Broadcast editing & Premiere automation**
 
+### Caption Player · 영상 동기 미리보기
+
+[Open Caption Player](https://editnerdman.github.io/caption-tools/check-en.html#player) · [한국어 플레이어](https://editnerdman.github.io/caption-tools/check.html#player)
+
+1. Choose a local video and load a UTF-8 SRT in the checker. Playback uses the browser's own codecs. Start with H.264 MP4. Both files stay local. The player uses elapsed media time starting at zero.
+2. Select **Find repairs** and **Preview #** on a cue. Toggle edits while playing or paused. Switch **Before / After** at the same video time. Read cue duration and characters per second beside the video.
+3. Select a timeline bar to seek to that side of the edit. Switch before and after within its stage. **Loop ±1 s** repeats the selected span with one second on each side where available. Continue taking notes in Caption Review. **Pin on desktop** keeps the player visible on larger screens.
+4. Match the FPS selector to your media. Steps use elapsed seconds and may differ from decoded frames, especially at variable frame rates. The inline overlay shows up to four active cues as plain text. Long text can be clipped. It is a preview only and is never burned into the movie.
+
+로컬 영상과 UTF-8 SRT를 불러오세요. 브라우저가 지원하는 영상 형식이 필요하며 H.264 MP4를 권장합니다. 영상과 자막은 기기에서 처리하고 영상 시작을 0초로 봅니다.
+
+**수정 제안 찾기**에서 **영상 보기**를 누르세요. 체크한 변경 사항은 재생 중이나 일시정지 상태에서 바로 반영됩니다. **수정 전 / 수정 후**를 눌러 같은 시각에서 대조하고 자막 길이와 초당 글자 수를 확인하세요. 타임라인 막대를 누르면 해당 단계와 시각으로 이동합니다. **앞뒤 1초 반복**으로 구간을 반복하며 Caption Review에 메모할 수 있습니다. 큰 화면에서는 **PC 상단 고정**을 선택하세요.
+
+프레임 이동은 선택한 FPS를 시간으로 환산합니다. 가변 프레임 영상은 오차가 생길 수 있습니다. 동시 자막은 최대 4개를 일반 텍스트로 표시하며 긴 자막은 화면에서 잘릴 수 있습니다. 영상에는 자막을 합성하거나 저장하지 않습니다.
+
 ### Caption Repair · 선택적 SRT 복구
 
 [Open Caption Repair](https://editnerdman.github.io/caption-tools/check-en.html#repair) · [한국어로 자막 복구](https://editnerdman.github.io/caption-tools/check.html#repair)

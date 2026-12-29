@@ -62,11 +62,51 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #repair #fix-message{color:#793715;font-weight:600}
 #repair #fix-summary{font-weight:600;margin:14px 0}
 #repair #fix-outputs{margin:14px 0}
+
+#player{padding:14px;background:#10252c;color:#edf9fa;border-radius:16px;margin:16px 0;overflow-wrap:anywhere;font-size:14px}
+#player #cp-board[hidden],#player [hidden]{display:none}
+#player div{gap:7px;margin:0}
+#player h2{font-size:19px;letter-spacing:-.03em;margin:0 auto 0 0}
+#player p{margin:7px 0 0;color:#c4dce1;font-size:13px}
+#player button,#player select,#player input[type=file]{box-sizing:border-box;max-width:100%;min-width:0;min-height:42px;background:#203e48;color:white;border:1px solid #54727a;cursor:pointer;border-radius:8px;padding:7px 10px;font:inherit}
+#player button[aria-pressed=true],#cp-file::file-selector-button{background:#57dfca;color:#0b2932;border:0;border-radius:6px;padding:6px 10px;font-weight:650}
+#player button:disabled{opacity:.55}
+#player :focus-visible{outline:3px solid #ffdd79;outline-offset:2px}
+#player #cp-board{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;margin-top:10px}
+#player #cp-screen{position:relative;background:#040b10;border-radius:10px;overflow:hidden}
+#cp-video{display:block;width:100%;height:clamp(170px,34vh,325px);object-fit:contain}
+#cp-overlay{position:absolute;inset:auto 4% 23%;pointer-events:none;text-align:center;white-space:pre-wrap;line-height:1.35;font-size:clamp(14px,2vw,21px);font-weight:650;color:white;text-shadow:0 1px 3px #000;max-height:70%;overflow:auto}
+#cp-lines{box-decoration-break:clone;-webkit-box-decoration-break:clone;background:#000b;padding:1px 5px}
+#cp-lines:empty{display:none}
+#player #cp-actions{display:grid;gap:8px}
+#cp-clock{font:600 16px ui-monospace,monospace;color:#66ebd6}
+#cp-stats,#cp-mode{font-size:13px;white-space:pre-line}
+#cp-notice{color:#ffdc8c}
+#player label{display:inline-flex;align-items:center;gap:5px}
+#player input[type=checkbox]{margin:0;accent-color:#57dfca;width:18px;height:18px}
+@media(max-width:700px){#player #cp-board{grid-template-columns:minmax(0,1fr)}#cp-video{height:200px}#player #cp-file{width:100%}#cp-overlay{bottom:30%}}
+@media(min-width:701px) and (min-height:690px){#player.pinned{position:sticky;top:0;z-index:4;box-shadow:0 8px 20px #10252c33}#player.pinned p{display:none}html:has(#player.pinned){scroll-padding-top:52vh}}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
 <p><a href="#challenge">Try the 200 ms timing challenge ↓</a> · Export an SRT from Premiere 2026 or any editor.</p>
-<div class="compare-links"><a href="#repair">Caption Repair ↓</a><a href="#compare">Compare issue counts ↓</a><a href="#diff">Caption Diff · Inspect edits ↓</a></div><div><input type="file" accept=".srt,text/plain" id="file" aria-label="SRT"><button id="demo">Restore example</button></div>
+<div class="compare-links"><a href="#player">Caption Player ↓</a><a href="#repair">Caption Repair ↓</a><a href="#compare">Compare issue counts ↓</a><a href="#diff">Caption Diff · Inspect edits ↓</a></div><div><input type="file" accept=".srt,text/plain" id="file" aria-label="SRT"><button id="demo">Restore example</button></div>
+<section id="player" aria-labelledby="cp-title">
+<div><h2 id="cp-title">Caption Player</h2>
+<input type="file" id="cp-file" accept="video/*" aria-label="Local video">
+<button type="button" id="cp-close">Close video</button></div>
+<p>Choose a local video and load an SRT above. No upload. Select a repair or timeline bar to seek. Frame steps use the chosen FPS and may drift on variable-rate video.</p>
+<div id="cp-board" hidden>
+<div id="cp-screen"><video id="cp-video" playsinline controls preload="metadata" controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video><span id="cp-overlay"><span id="cp-lines"></span></span></div>
+<div id="cp-actions">
+<div><span id="cp-clock"></span><span id="cp-mode"></span></div>
+<div><button type="button" id="cp-input">SRT input</button><button type="button" id="cp-before">Before</button><button type="button" id="cp-after">After</button></div>
+<div><button type="button" id="cp-back">−1 frame</button><button type="button" id="cp-forward">+1 frame</button>
+<select id="cp-fps" aria-label="FPS"><option value="23.976">23.976 fps</option><option value="24">24 fps</option><option value="25">25 fps</option><option value="29.97" selected>29.97 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="59.94">59.94 fps</option><option value="60">60 fps</option></select></div>
+<div><button type="button" id="cp-loop">Loop ±1 s</button><button type="button" id="cp-replay">Replay</button><label><input type="checkbox" id="cp-pin">Pin on desktop</label></div>
+<span id="cp-stats"></span>
+</div></div>
+<div id="cp-notice" role="status"></div></section>
 <textarea id="source" rows="9" aria-label="SRT" spellcheck="false" autocomplete="off"></textarea>
 <div><label><span id="rate">Characters per second</span> <input id="limit" type="number" min="1" max="80" value="12"></label><button id="run">Check</button><button id="clear">Clear</button></div>
 <pre id="out" aria-live="polite"></pre>
@@ -221,10 +261,10 @@ const el=id=>document.getElementById(id),english=true;
 el('lang').onclick=e=>{
  e.preventDefault();
  const edited=el('source').value && el('source').value!==englishSample;
- const selected=['file','cmp-a','cmp-b','diff-middle'].some(id=>el(id).files.length);
+ const selected=['file','cmp-a','cmp-b','diff-middle','cp-file'].some(id=>el(id).files.length);
  if((edited||selected)&&!confirm(english?'Switch languages and clear selected files and input?':'선택한 파일과 입력 내용을 비우고 언어를 바꿀까요?'))return;
  const hash=location.hash;
- const section=hash==='#repair'?'#repair':['#diff','#diff-middle','#diff-report','#diff-copy'].includes(hash)?'#diff':
+ const section=hash==='#player'?'#player':hash==='#repair'?'#repair':['#diff','#diff-middle','#diff-report','#diff-copy'].includes(hash)?'#diff':
    ['#compare','#cmp-a','#cmp-b'].includes(hash)?'#compare':'';
  const sample=el('diff-sample').dataset.scenario;
  const destination=sample?'?sample='+encodeURIComponent(sample)+'#diff':section;

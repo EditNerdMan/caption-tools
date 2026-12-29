@@ -240,3 +240,46 @@ test('10,000 entries retain content and duration beyond 24 hours',()=>{
  assert.equal(renderRepair(plan)===src,true);
  assert.throws(()=>repairPlan(src+'\n\n'+cue));
 });
+const {playbackIndex,playingAt,playbackLines,cueEnd,loopRange,frameTime}=require('../compare.js');
+test('player switches timing on the same index, start inclusive and end exclusive',()=>{
+ const {rows}=repairPlan(bad+'\n\n3\n00:00:04,000 --> 00:00:05,000\nEnd');
+ const index=playbackIndex(rows);
+ const ids=(ms,edited)=>playingAt(index,ms,edited).map(r=>r.n);
+ assert.deepEqual(ids(1800,true),[1,2]);
+ rows[0].selected.add('trim');
+ rows[1].selected.add('extend');
+ assert.deepEqual(ids(1800,true),[2]);
+ assert.deepEqual(ids(1800,false),[1,2]);
+ assert.deepEqual(ids(2300,false),[]);
+ assert.deepEqual(ids(2300,true),[2]);
+ assert.deepEqual(ids(2800,true),[]);
+ assert.equal(cueEnd(rows[1],true),2800);
+});
+test('live text and repaired SRT use the same whitespace rules',()=>{
+ const plan=repairPlan('00:00:00,000 --> 00:00:01,000\n  Hi  there\n<i>A  B</i>');
+ const row=plan.rows[0];
+ row.selected.add('space');
+ assert.deepEqual(playbackLines(row,false),['  Hi  there','<i>A  B</i>']);
+ assert.deepEqual(playbackLines(row,true),['Hi there','<i>A  B</i>']);
+ assert.ok(renderRepair(plan).endsWith(playbackLines(row,true).join('\n')));
+});
+test('playback finds long overlapping cues and unsorted cues among 10,000 rows',()=>{
+ const rows=Array.from({length:9999},(_,n)=>({n,start:n*1000,end:n*1000+700}));
+ rows.push({n:9999,start:0,end:10000000});
+ const index=playbackIndex(rows);
+ assert.deepEqual(playingAt(index,9998000,false).map(r=>r.n),[9999,9998]);
+ assert.deepEqual(playingAt(index,9998999,false).map(r=>r.n),[9999]);
+ assert.deepEqual(playingAt(index,10000000,false),[]);
+});
+test('one second handles are bounded by video duration',()=>{
+ assert.deepEqual(loopRange(10,1200,1800),[0,1800]);
+ assert.deepEqual(loopRange(2000,2700,9000),[1000,3700]);
+ assert.equal(loopRange(3000,4000,3000),null);
+ assert.equal(loopRange(0,5,NaN),null);
+});
+test('frame stepping uses fractional rates and clamps at both ends',()=>{
+ assert.equal(frameTime(.001,'24',-1,1),0);
+ assert.equal(frameTime(.99,'25',1,1),1);
+ assert.ok(Math.abs(frameTime(0,'29.97',1,1)-1001/30000)<1e-10);
+ assert.ok(Math.abs(frameTime(0,'23.976',1,1)-1001/24000)<1e-10);
+});
