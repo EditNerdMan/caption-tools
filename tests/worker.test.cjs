@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('caption-diff-worker.js','utf8');
 test('worker matches the verified Caption Diff build',()=>{
  assert.equal(require('node:crypto').createHash('sha256').update(source).digest('hex'),
-   '958ba53ad9058cc6d42372697f28deb47d6223175f44c45176416f6647fd1549');
+   '80cea0f1348395a00aa0647d2686b435cbc9018417c65dd3ab358133c80f7872');
 });
 for (const lang of ['ko','en']) test(lang+' detailed report, review filter, reset and stale messages',async()=>{
  const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8');

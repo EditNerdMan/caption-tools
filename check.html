@@ -13,6 +13,15 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #diff-share-status:empty{display:none}#diff-share-status{overflow-wrap:anywhere;user-select:all}
 #diff .stage-input{margin:10px 0;padding:10px 14px;border:1px solid #8da49f;border-radius:12px;background:#f8fbfa}
 #diff .stage-input label{min-height:0}#diff .stage-input small{margin:2px 0 8px}#diff-remove{margin-top:8px}#diff-remove[hidden]{display:none}
+
+#diff-map{background:#10252c;color:#f1f9fa;border-radius:14px;padding:14px;margin:12px 0;line-height:1.5}
+#diff-map header,#diff-map #map-key{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px}
+#diff-map header{justify-content:space-between;font-size:17px}
+#map-count,#map-tip{font-size:13px;color:#b4ced3}
+#diff-map #map-key{margin:10px 0;font-size:13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+#map-key span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:var(--ink)}
+#map-track{display:block;width:100%;cursor:pointer;touch-action:pan-y}
+#diff-map #map-info{display:block;font-size:14px;color:white;overflow-wrap:anywhere;margin-top:4px}
 </style></head><body>
 <nav><a href="./" id="home">← EditNerdMan</a><a id="lang" href="check-en.html">English</a></nav>
 <h1 id="heading">SRT 자막 검사기</h1><p id="intro">SRT 파일을 선택하면 자막이 겹치는 구간, 잘못된 종료 시각, 빈 문안, 초당 글자 수를 검사합니다. 로그인이나 서버 업로드 없이 브라우저에서 사용하세요.</p>
@@ -70,6 +79,13 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <a class="diff-jump" href="#diff-report">보고서 읽기</a>
 <a class="diff-jump" href="#diff-copy">내보내기로 이동</a>
 </div>
+<section id="diff-map" hidden aria-labelledby="map-name">
+<header><strong id="map-name">Caption Timeline</strong><span id="map-count"></span></header>
+<div id="map-key"><span style="--ink:#55e2ce">시간</span><span style="--ink:#b4a0ff">문구·구조</span><span style="--ink:#ff987e">추가·삭제</span><span style="--ink:#ffd363">검토</span></div>
+<canvas id="map-track" role="img" aria-describedby="map-tip" aria-label="단계별 변경 구간을 SRT 시각에 따라 표시"></canvas>
+<div id="map-tip">막대를 누르면 보고서에서 해당 항목을 볼 수 있습니다. 겹친 구간은 다시 눌러 다음 항목을 확인하세요.</div>
+<output id="map-info"></output>
+</section>
 <pre id="diff-report" role="region" aria-describedby="diff-status" tabindex="0" aria-label="변경점 보고서" hidden></pre>
 <div id="diff-steps" role="group" aria-label="보고서 항목 이동" hidden>
 <button type="button" id="diff-prev" aria-controls="diff-report">이전 항목</button>

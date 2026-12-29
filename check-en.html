@@ -14,6 +14,15 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #diff-share-status:empty{display:none}#diff-share-status{overflow-wrap:anywhere;user-select:all}
 #diff .stage-input{margin:10px 0;padding:10px 14px;border:1px solid #8da49f;border-radius:12px;background:#f8fbfa}
 #diff .stage-input label{min-height:0}#diff .stage-input small{margin:2px 0 8px}#diff-remove{margin-top:8px}#diff-remove[hidden]{display:none}
+
+#diff-map{background:#10252c;color:#f1f9fa;border-radius:14px;padding:14px;margin:12px 0;line-height:1.5}
+#diff-map header,#diff-map #map-key{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px}
+#diff-map header{justify-content:space-between;font-size:17px}
+#map-count,#map-tip{font-size:13px;color:#b4ced3}
+#diff-map #map-key{margin:10px 0;font-size:13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+#map-key span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:var(--ink)}
+#map-track{display:block;width:100%;cursor:pointer;touch-action:pan-y}
+#diff-map #map-info{display:block;font-size:14px;color:white;overflow-wrap:anywhere;margin-top:4px}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -72,6 +81,13 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <a class="diff-jump" href="#diff-report">Read report</a>
 <a class="diff-jump" href="#diff-copy">Skip to export</a>
 </div>
+<section id="diff-map" hidden aria-labelledby="map-name">
+<header><strong id="map-name">Caption Timeline</strong><span id="map-count"></span></header>
+<div id="map-key"><span style="--ink:#55e2ce">Timing</span><span style="--ink:#b4a0ff">Text / structure</span><span style="--ink:#ff987e">Added / removed</span><span style="--ink:#ffd363">Review</span></div>
+<canvas id="map-track" role="img" aria-describedby="map-tip" aria-label="Changed ranges by SRT time for each stage"></canvas>
+<div id="map-tip">Select a bar to read its entry. Click again to cycle through overlapping changes.</div>
+<output id="map-info"></output>
+</section>
 <pre id="diff-report" role="region" aria-describedby="diff-status" tabindex="0" aria-label="Change report" hidden></pre>
 <div id="diff-steps" role="group" aria-label="Browse report entries" hidden>
 <button type="button" id="diff-prev" aria-controls="diff-report">Previous entry</button>

@@ -111,3 +111,22 @@ for(const lang of ['ko','en']) test(lang+' single-file reads preserve newer edit
    assert.doesNotMatch(out.textContent,/Private/);
  }
 });
+test('timeline uses one scale across revisions and preserves long SRT times',()=>{
+ const {layout}=require('../compare.js');
+ const span={start:'25:00:00,001',end:'25:00:03,001',gaps:[['25:00:01,000','25:00:01,120',120]]};
+ const result=layout([{stage:0,before:span,after:null,type:'removed'},
+   {stage:1,before:null,after:span,type:'added'}]);
+ assert.equal(result.low,90000001);
+ assert.equal(result.high,90003001);
+ assert.deepEqual(result.lanes.map(l=>l.map(b=>b.index)),[[0],[],[],[1]]);
+ assert.deepEqual(result.lanes[0][0].gaps,[[90001000,90001120]]);
+});
+test('repeated hits cycle stacked changes without selecting empty space',()=>{
+ const {hit}=require('../compare.js');
+ const bars=[{index:3,x:10,right:44},{index:6,x:25,right:50}];
+ assert.equal(hit(bars,30,-1),3);
+ assert.equal(hit(bars,30,3),6);
+ assert.equal(hit(bars,30,6),3);
+ assert.equal(hit(bars,10,6),3);
+ assert.equal(hit(bars,55,3),-1);
+});

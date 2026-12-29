@@ -42,7 +42,33 @@
     const n=Number(raw);
     return n>=1 && n<=total ? n-1 : -1;
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex}; return; }
+  // Keep elapsed hours (including >24h) and fit only the changed spans.
+  function milliseconds(stamp) {
+    const [h,m,s,ms]=stamp.split(/[:,]/).map(Number);
+    return ((h*60+m)*60+s)*1000+ms;
+  }
+  function layout(items) {
+    let low=Infinity,high=-Infinity;
+    const lanes=[[],[],[],[]];
+    items.forEach((item,index)=>{
+      for(const [side,key] of ['before','after'].entries()) {
+        if(!item[key])continue;
+        const range=item[key];
+        const start=milliseconds(range.start),end=milliseconds(range.end);
+        const gaps=range.gaps.map(([a,b])=>[milliseconds(a),milliseconds(b)]);
+        low=Math.min(low,start);
+        high=Math.max(high,end);
+        lanes[2*item.stage+side].push({index,start,end,gaps,type:item.type});
+      }
+    });
+    return {low,high,lanes};
+  }
+  function hit(bars,x,selected) {
+    const hits=bars.filter(b=>x>=b.x-2 && x<=b.right+2);
+    if(!hits.length)return -1;
+    return hits[(hits.findIndex(b=>b.index===selected)+1)%hits.length].index;
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -144,6 +170,89 @@
   const steps=by('diff-steps'),position=by('diff-position');
   let headings=[],current=-1;
   const jump=by('diff-jump'),number=by('diff-number'),range=by('diff-range');
+  const panel=by('diff-map'),track=by('map-track'),info=by('map-info');
+  let chart=null;
+  const left=76,rowHeight=34,top=29;
+  function draw() {
+    if(!chart || panel.hidden)return;
+    const {low,high,lanes,names,items}=chart;
+    const width=track.clientWidth,height=top+names.length*rowHeight+4;
+    if(width<=left+8)return;
+    const scale=Math.min(window.devicePixelRatio||1,3);
+    track.style.height=height+'px';
+    track.width=Math.round(width*scale);
+    track.height=Math.round(height*scale);
+    const ctx=track.getContext('2d');
+    ctx.scale(scale,scale);
+    const span=width-left-4;
+    const x=time=>left+span*(time-low)/(high-low);
+    ctx.font='12px system-ui, sans-serif';
+    ctx.textBaseline='middle';
+    const ticks=Math.min(high-low,span>450?4:span>245?2:1);
+    for(let i=0;i<=ticks;i++) {
+      const t=Math.round(low+(high-low)*i/ticks);
+      const stamp=[Math.floor(t/3600000),Math.floor(t/60000)%60,Math.floor(t/1000)%60]
+        .map(n=>String(n).padStart(2,'0')).join(':');
+      ctx.textAlign=i===0?'left':i===ticks?'right':'center';
+      ctx.fillStyle='#c0d8df';
+      const label=(high<3600000?stamp.slice(3):stamp)+(high-low<10000?'.'+String(t%1000).padStart(3,'0'):'');
+      ctx.fillText(label,x(t),11,span/ticks*(ticks===1 ? .45 : .64));
+    }
+    ctx.textAlign='left';
+    names.forEach((name,i)=>{
+      const y=top+i*rowHeight;
+      ctx.fillStyle='#d5e6eb';
+      ctx.fillText(name,0,y+14,left-6);
+      ctx.fillStyle='#203e48';
+      ctx.fillRect(left,y,span,28);
+      ctx.fillStyle='#37535c';
+      for(let k=1;k<ticks*4;k++)ctx.fillRect(left+span*k/(ticks*4),y,1,28);
+      let active;
+      for(const b of lanes[i]) {
+        b.x=Math.min(x(b.start),left+span-3);
+        b.right=Math.max(b.x+3,x(b.end));
+        ctx.fillStyle=b.type==='review'?'#ffd363':b.type==='timing'?'#55e2ce':
+          ['added','removed'].includes(b.type)?'#ff987e':'#b4a0ff';
+        ctx.fillRect(b.x,y+4,b.right-b.x-1,20);
+        ctx.fillStyle='#10252c';
+        for(const [a,z] of b.gaps)ctx.fillRect(x(a),y+4,Math.max(1,x(z)-x(a)),20);
+        if(b.index===current)active=b;
+      }
+      if(active) {
+        ctx.strokeStyle='white';
+        ctx.lineWidth=2;
+        ctx.strokeRect(active.x-1,y+2,active.right-active.x+1,24);
+      }
+    });
+    const item=items[current];
+    info.textContent=item?[headings[current].title,...['before','after'].flatMap((key,i)=>
+      item[key]?[names[2*item.stage+i]+' '+item[key].start+' → '+item[key].end,
+        ...item[key].gaps.map(g=>msg('Gap ','공백 ')+g[2]+' ms')]:[])].join(' · '):'';
+  }
+  function showMap(items,staged) {
+    if(!track?.getContext || !items?.length || items.length!==headings.length)return;
+    const names=staged?msg(['1 Original','1 Interim','2 Interim','2 Final'],
+      ['1 원본','1 중간본','2 중간본','2 최종본']):msg(['Original','Revision'],['원본','수정본']);
+    chart={...layout(items),items,names};
+    by('map-count').textContent=msg('Entries · '+items.length, '항목 '+items.length+'건');
+    panel.hidden=false;
+    draw();
+  }
+  if(track?.getContext) {
+    if(typeof ResizeObserver==='function') {
+      let lastWidth=0;
+      new ResizeObserver(()=>{
+        if(track.clientWidth!==lastWidth){lastWidth=track.clientWidth;draw();}
+      }).observe(track);
+    } else window.addEventListener('resize',draw);
+    track.onclick=event=>{
+      if(!chart)return;
+      const rect=track.getBoundingClientRect();
+      const lane=Math.floor((event.clientY-rect.top-top)/rowHeight);
+      const index=hit(chart.lanes[lane]||[],event.clientX-rect.left,current);
+      if(index>=0)move(0,index);
+    };
+  }
   function setEntry(value) {
     if(!number)return;
     number.value=value;
@@ -155,6 +264,7 @@
     if (!step && target===undefined) {
       setEntry('');
       current=-1;
+      draw();
       details.textContent=text;
       details.scrollTop=0;
       position.textContent=msg('Report summary','보고서 요약');
@@ -162,6 +272,7 @@
     }
     const n=headings.length;
     current=target ?? (current<0?(step>0?0:n-1):(current+step+n)%n);
+    draw();
     setEntry(String(current+1));
     const {start,title}=headings[current];
     const mark=document.createElement('mark');
@@ -239,6 +350,10 @@
     if(pilot)pilot.hidden=true;
     current=-1;
     headings=[];
+    chart=null;
+    if(panel)panel.hidden=true;
+    if(info)info.textContent='';
+    if(track?.getContext)track.width=0;
     if(jump){jump.hidden=true;setEntry('');range.textContent='';}
     if(steps){steps.hidden=true;position.textContent='';}
     if(actions){actions.hidden=true;feedback.textContent='';}
@@ -386,6 +501,7 @@
         details.textContent=data.text;
         if(steps) {
           headings=entries(data.text);
+          showMap(data.timeline,staged);
           steps.hidden=headings.length<2;
           if(jump && headings.length>2){
             jump.hidden=false;
@@ -414,7 +530,7 @@
           (i+1)+'단계 검토 구간 '+c.review+'건')).join(' · '):msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
         note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
       };
-      job.postMessage({before,after,...(staged?{intermediate}:{}),language:en?'en':'ko',view});
+      job.postMessage({before,after,timeline:true,...(staged?{intermediate}:{}),language:en?'en':'ko',view});
     } catch { fail(); }
   }
   by('diff-run').onclick=()=>analyze(false);

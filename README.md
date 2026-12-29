@@ -3,6 +3,10 @@
 
 ### Caption Diff · 자막 변경점 분석
 
+**Caption Timeline** · Select a bar to highlight its report entry. Each pair of tracks shows the two sides of an edit on the same SRT clock. The scale fits the displayed changes. A notch marks a reported internal gap. Click again to cycle overlapping entries, or use the report navigation below. Narrow changes have a minimum display width. Check exact times in the report. Summary mode and empty results hide the timeline.
+
+**자막 변경 타임라인** · 막대를 선택하면 보고서의 해당 항목이 강조됩니다. 단계마다 수정 전후를 같은 SRT 눈금에 맞추고 표시된 변경 구간에 맞춰 확대합니다. 막대 안의 틈은 보고서가 감지한 중간 공백입니다. 겹친 항목은 반복 클릭하거나 보고서 아래 이동 버튼으로 확인하세요. 짧은 막대는 선택할 수 있게 넓혀 표시하므로 정확한 시각은 보고서에서 확인하세요. 요약 모드와 변경 내역이 없는 경우에는 타임라인이 숨겨집니다.
+
 [Try three versions](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff) to see a 120 ms gap appear in the first edit and disappear in the second.
 
 [세 버전 비교 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)에서 1단계에 생긴 120ms 공백이 2단계에서 어떻게 없어지는지 확인하세요.
