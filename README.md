@@ -1,6 +1,19 @@
 # EditNerdMan Caption Tools
 **Broadcast editing & Premiere automation**
 
+### Caption Translate QC · 다국어 번역 자막 검수
+
+[Compare translations](https://editnerdman.github.io/caption-tools/check-en.html#translate) · [한영 자막 검수 실습](https://editnerdman.github.io/caption-tools/check.html#translate)
+
+Use **Korean → English example** or choose a source and a translation (plain UTF-8 SRT, up to 2 MB and 10,000 cues per file). Select an editable target speed and timing tolerance. For consistent names, enter up to 50 literal pairs such as `서울=Seoul`. Select a result time to preview both tracks in Caption Player. The full and review-only TXT reports omit dialogue, glossary contents and filenames.
+
+- Matching uses overlap of at least half the shorter cue. Splits, merges and unmatched ranges need human review. A large offset can cause misleading matches. Timing tolerance applies to matched outer edges only.
+- Speed presets are examples. Length checks use a ratio over 3× when the longer side has at least 12 normalized characters. Checks compare common numeric forms, year-first dates and common English month names, amounts, measurements and case-insensitive glossary substrings. Locale-specific punctuation, conversions, spelling and inflection can produce false positives or missed issues. This tool does not evaluate meaning.
+
+**한영 예시 보기** 또는 원문과 번역본 SRT 두 개를 선택하세요. 일반 UTF-8 SRT를 파일당 2MB, 1만 구간까지 지원합니다. 언어별 속도는 조정 가능한 예시입니다. 용어는 `서울=Seoul` 형식으로 최대 50쌍까지 등록합니다. 결과의 시각 버튼을 누르면 Caption Player에서 두 언어를 함께 볼 수 있습니다. TXT에는 대사·용어집·파일명을 넣지 않습니다.
+
+짧은 자막의 절반 이상이 겹치면 대응 구간으로 묶습니다. 허용치는 대응 구간의 바깥 시작과 종료 시각에 적용합니다. 한쪽이 12자 이상이고 길이 차이가 3배를 넘으면 확인 후보로 표시합니다. 전체 시각이 밀린 파일이나 분할·병합은 직접 대조하세요. 연도부터 쓰는 날짜와 일반적인 영문 월 표기, 일부 통화와 단위, 숫자 및 대소문자를 구분하지 않는 부분 문자열 기준의 용어를 비교합니다. 단위 환산·지역별 숫자 표기·활용형·번역 의미의 정확성은 사람이 확인해야 합니다.
+
 ### Caption Player · 영상 동기 미리보기
 
 [Open Caption Player](https://editnerdman.github.io/caption-tools/check-en.html#player) · [한국어 플레이어](https://editnerdman.github.io/caption-tools/check.html#player)

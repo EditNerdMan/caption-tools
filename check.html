@@ -85,10 +85,32 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #player input[type=checkbox]{margin:0;accent-color:#57dfca;width:18px;height:18px}
 @media(max-width:700px){#player #cp-board{grid-template-columns:minmax(0,1fr)}#cp-video{height:200px}#player #cp-file{width:100%}#cp-overlay{bottom:30%}}
 @media(min-width:701px) and (min-height:690px){#player.pinned{position:sticky;top:0;z-index:4;box-shadow:0 8px 20px #10252c33}#player.pinned p{display:none}html:has(#player.pinned){scroll-padding-top:52vh}}
+
+#translate{background:#fff;padding:clamp(14px,3vw,26px);border:1px solid #b6cdc7;border-radius:18px;overflow-wrap:anywhere}
+#translate [hidden]{display:none}
+#translate h2{margin:0;font-size:1.45rem}
+#translate p,#translate small{font-size:14px;color:#34545b}
+#translate .qc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));align-items:start}
+#translate :is(button,select,input){background:#fff;padding:8px 10px;border:1px solid #799498;border-radius:9px;box-sizing:border-box;max-width:100%;min-width:0;min-height:44px;font:inherit;color:#16353e}
+#translate input[type=file],#translate select{display:block;width:100%}
+#translate input[type=number]{display:block;width:105px}
+#translate label{min-width:0;font-weight:600;font-size:14px}
+#translate #qc-run{background:#103941;color:white}
+#translate #qc-result{background:#10252c;color:#e7f7f6;border-radius:12px;padding:14px 16px;font-weight:600}
+#translate #qc-result:empty{display:none}
+#translate button:disabled{opacity:.55}
+#translate article{border-top:1px solid #c8d7d9;padding:12px 0}
+#translate .qc-cell{background:#f1f5f6;border-radius:10px;padding:10px;white-space:pre-wrap;max-height:220px;overflow:auto}
+#translate .qc-cell+div{background:#e0f6ef}
+#translate .qc-cell small{width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+#translate .qc-flags{background:#fff2d9;color:#7a4510;border-radius:8px;padding:4px 10px}
+#translate #qc-filter{width:auto}
+#translate textarea{font:inherit;padding:10px;margin:5px 0}
+#translate summary{cursor:pointer}
 </style></head><body>
 <nav><a href="./" id="home">← EditNerdMan</a><a id="lang" href="check-en.html">English</a></nav>
 <h1 id="heading">SRT 자막 검사기</h1><p id="intro">SRT 파일을 선택하면 자막이 겹치는 구간, 잘못된 종료 시각, 빈 문안, 초당 글자 수를 검사합니다. 로그인이나 서버 업로드 없이 브라우저에서 사용하세요.</p>
-<div class="compare-links"><a href="#player">Caption Player ↓</a><a href="#repair">Caption Repair ↓</a><a href="#compare">검사 건수 비교 ↓</a><a href="#diff">Caption Diff · 변경점 분석 ↓</a></div><div><input type="file" accept=".srt,text/plain" id="file" aria-label="SRT"><button id="demo">예시 복원</button></div>
+<div class="compare-links"><a href="#translate">Translate QC ↓</a><a href="#player">Caption Player ↓</a><a href="#repair">Caption Repair ↓</a><a href="#compare">검사 건수 비교 ↓</a><a href="#diff">Caption Diff · 변경점 분석 ↓</a></div><div><input type="file" accept=".srt,text/plain" id="file" aria-label="SRT"><button id="demo">예시 복원</button></div>
 <section id="player" aria-labelledby="cp-title">
 <div><h2 id="cp-title">Caption Player</h2>
 <input type="file" id="cp-file" accept="video/*" aria-label="로컬 영상">
@@ -123,6 +145,22 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <div><button type="button" id="fix-prev">이전</button><span id="fix-page"></span><button type="button" id="fix-next">다음</button></div>
 <section id="fix-list"></section>
 </section></section>
+<section id="translate" aria-labelledby="qc-title">
+<h2 id="qc-title">Caption Translate QC</h2>
+<p>두 UTF-8 SRT를 기기에서 시각 기준으로 대조합니다. 결과는 확인 후보이며 의미와 번역 품질은 직접 검토하세요.</p>
+<div class="qc-grid"><label>원문<input type="file" id="qc-a" accept=".srt,text/plain"></label><label>번역본<input type="file" id="qc-b" accept=".srt,text/plain"></label></div>
+<div><label>번역 속도 예시 기준<select id="qc-lang"><option value="17">영어 · 17</option><option value="12">한국어 · 12</option><option value="10">일본어 · 10</option><option value="9">중국어 · 9</option><option value="custom">직접 설정</option></select></label>
+<label>초당 글자 수<input id="qc-speed" type="number" min="1" max="80" value="17"></label>
+<label>시각 허용치(ms)<input id="qc-tol" type="number" min="0" max="5000" value="100"></label></div>
+<details><summary>고유명사·용어집 · 선택</summary>
+<label>한 줄에 원문=번역 한 쌍, 최대 50개<textarea id="qc-terms" rows="2" placeholder="서울=Seoul" autocomplete="off" spellcheck="false" maxlength="5000"></textarea></label></details>
+<div><button type="button" id="qc-run">두 파일 검수</button><button type="button" id="qc-sample">한영 예시 보기</button><button type="button" id="qc-clear">비우기</button></div>
+<div id="qc-result" role="status"></div>
+<section id="qc-body" hidden>
+<div><button type="button" id="qc-play">이중 자막 보기</button><button type="button" id="qc-todo">수정 검토 요청 · TXT</button><button type="button" id="qc-full">전체 보고서 · TXT</button></div>
+<small>Caption Player에서 영상을 선택하면 두 언어를 함께 볼 수 있습니다. 보고서는 화면 필터와 관계없이 대사·파일명·용어를 제외합니다.</small>
+<div><select id="qc-filter" aria-label="검수 필터"><option value="issues">확인 후보</option><option value="all">전체 구간</option></select><button type="button" id="qc-prev">이전</button><span id="qc-page"></span><button type="button" id="qc-next">다음</button></div>
+<section id="qc-list"></section></section></section>
 <section id="compare" aria-labelledby="cmp-title">
 <h2 id="cmp-title">원본과 수정본 SRT 비교</h2>
 <p id="cmp-help">위의 초당 글자 수를 적용합니다. 파일은 이 기기에서만 읽습니다. 각각 2MB 이하의 UTF-8 파일을 선택하세요.</p>
@@ -251,10 +289,10 @@ if(new URLSearchParams(location.search).get('lang')==='en')location.replace('che
 el('lang').onclick=e=>{
  e.preventDefault();
  const edited=el('source').value && el('source').value!==exampleSRT;
- const selected=['file','cmp-a','cmp-b','diff-middle','cp-file'].some(id=>el(id).files.length);
- if((edited||selected)&&!confirm(english?'Switch languages and clear selected files and input?':'선택한 파일과 입력 내용을 비우고 언어를 바꿀까요?'))return;
+ const selected=['file','cmp-a','cmp-b','diff-middle','cp-file','qc-a','qc-b'].some(id=>el(id).files.length);
+ if((edited||selected||el('qc-terms').value)&&!confirm(english?'Switch languages and clear selected files and input?':'선택한 파일과 입력 내용을 비우고 언어를 바꿀까요?'))return;
  const hash=location.hash;
- const section=hash==='#player'?'#player':hash==='#repair'?'#repair':['#diff','#diff-middle','#diff-report','#diff-copy'].includes(hash)?'#diff':
+ const section=hash==='#translate'?'#translate':hash==='#player'?'#player':hash==='#repair'?'#repair':['#diff','#diff-middle','#diff-report','#diff-copy'].includes(hash)?'#diff':
    ['#compare','#cmp-a','#cmp-b'].includes(hash)?'#compare':'';
  const sample=el('diff-sample').dataset.scenario;
  const destination=sample?'?sample='+encodeURIComponent(sample)+'#diff':section;

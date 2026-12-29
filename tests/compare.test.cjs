@@ -283,3 +283,44 @@ test('frame stepping uses fractional rates and clamps at both ends',()=>{
  assert.ok(Math.abs(frameTime(0,'29.97',1,1)-1001/30000)<1e-10);
  assert.ok(Math.abs(frameTime(0,'23.976',1,1)-1001/24000)<1e-10);
 });
+const {qcCompare,qcTokens,glossary,qcReport}=require('../compare.js');
+const qcCue=(n,start,end,text)=>({n,start,end,text:[text]});
+test('translation pairing resumes after omission and isolates an extra cue',()=>{
+ const a=[0,1,2].map(i=>qcCue(i+1,i*1000,i*1000+800,'a'));
+ const b=[0,2,3].map(i=>qcCue(i+1,i*1000,i*1000+800,'b'));
+ assert.deepEqual(qcCompare(a,b).map(g=>g.flags),[[],['missing'],[],['extra']]);
+});
+test('splits and merges conserve each cue and tolerate small adjacent overlaps',()=>{
+ const a=[qcCue(1,0,3000,'Seoul 12')],b=[qcCue(1,0,1500,'서울'),qcCue(2,1500,3000,'12')];
+ for(const [x,y] of [[a,b],[b,a]])assert.deepEqual(qcCompare(x,y).map(g=>g.flags),[['group']]);
+ const shifted=b.map(r=>({...r,start:r.start+100,end:r.end+100}));
+ assert.deepEqual(qcCompare(b,shifted).map(g=>g.flags),[[],[]]);
+ assert.ok(qcCompare(b,shifted,{tolerance:99}).every(g=>g.flags.includes('timing')));
+});
+test('translation checks normalize common money, date and measurement forms',()=>{
+ assert.deepEqual(qcTokens('2026년 5월 1일 5,000원 １２킬로그램'),qcTokens('2026-05-01 ₩5,000 12 kg'));
+ assert.deepEqual(qcTokens('١٢'),qcTokens('12'));
+ assert.deepEqual(qcTokens('12.50 USD'),qcTokens('$12.5'));
+ const groups=qcCompare([qcCue(1,0,3000,'2026-01-02 3kg $10')],[qcCue(1,0,3000,'2026-02-01 3km €11')]);
+ for(const k of ['date','money','unit','number'])assert.ok(groups[0].flags.includes(k));
+});
+test('terminology, speed and length checks never leak text into exports',()=>{
+ const groups=qcCompare([qcCue(1,0,1000,'서울')],[qcCue(1,0,1000,'Confidential destination')],{terms:'서울=Seoul',limit:10});
+ for(const k of ['length','term','fast'])assert.ok(groups[0].flags.includes(k));
+ for(const en of [true,false])for(const only of [true,false])
+   assert.doesNotMatch(qcReport(groups,en,only),/서울|Seoul|Confidential/i);
+ assert.throws(()=>glossary('bad'));
+ assert.throws(()=>glossary('a=b\n'.repeat(51)));
+ assert.throws(()=>qcCompare([],[],{limit:0}));
+});
+test('10,000 bilingual pairs remain aligned with different text',()=>{
+ const rows=Array.from({length:10000},(_,i)=>qcCue(i+1,i*1000,i*1000+900,'안녕'));
+ const groups=qcCompare(rows,rows.map(r=>({...r,text:['Hello']})));
+ assert.equal(groups.length,10000);
+ assert.ok(groups.every(g=>!g.flags.length));
+});
+test('English month names match localized dates and speed unit stays distinct',()=>{
+ assert.deepEqual(qcTokens('2026년 12월 31일'),qcTokens('December 31, 2026'));
+ assert.deepEqual(qcTokens('31 Dec 2026'),qcTokens('2026年12月31日'));
+ assert.notDeepEqual(qcTokens('30 km/h'),qcTokens('30 km'));
+});

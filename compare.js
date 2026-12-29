@@ -249,7 +249,141 @@
     const rate=({'23.976':24000/1001,'29.97':30000/1001,'59.94':60000/1001})[fps]||Number(fps);
     return Math.max(0,Math.min(duration,t+dir/rate));
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff, repairPlan, renderRepair, playbackIndex, playingAt, playbackLines, cueEnd, loopRange, frameTime}; return; }
+  const qcLabels={
+    missing:['Missing translation','번역 누락 후보'],extra:['Extra translation','추가 번역 후보'],
+    group:['Split / merge','분할·병합'],conflict:['Overlap / order','겹침·순서'],
+    timing:['Timing','시각 차이'],fast:['Reading speed','읽기 속도'],
+    length:['Length ratio','길이 차이'],number:['Numbers','숫자'],date:['Dates','날짜'],
+    money:['Amounts','금액'],unit:['Measurements','측정값·단위'],term:['Glossary','용어 불일치']
+  };
+  function qcText(r){
+    return r.text.join(' ').replace(/<[^>]*>/g,'').normalize('NFKC').replace(/\s+/g,' ').trim();
+  }
+  function glossary(text){
+    if(text.length>5000)throw Error('terms');
+    const pairs=text.split(/\r?\n/).filter(line=>line.trim()).map(line=>{
+      const pair=line.split('=').map(s=>s.normalize('NFKC').trim().toLowerCase());
+      if(pair.length!==2||pair.some(s=>!s||s.length>100))throw Error('terms');
+      return pair;
+    });
+    if(pairs.length>50)throw Error('terms');
+    return pairs;
+  }
+  function qcTokens(text){
+    const values={number:[],date:[],money:[],unit:[]};
+    const months='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+    function englishDate(month,day,year){
+      const m=months.indexOf(month.slice(0,3))+1;
+      values.date.push(year+'-'+m+'-'+Number(day));
+      return ' ';
+    }
+    const clean=text.normalize('NFKC').toLowerCase()
+      .replace(/[٠-٩۰-۹]/g,ch=>String(ch.charCodeAt(0)%16))
+      .replace(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/g,
+        (_,m,d,y)=>englishDate(m,d,y))
+      .replace(/\b(\d{1,2}) (jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? (\d{4})\b/g,
+        (_,d,m,y)=>englishDate(m,d,y))
+      .replace(/(\d{4})\s*(?:[-./]|년|年)\s*(\d{1,2})\s*(?:[-./]|월|月)\s*(\d{1,2})\s*[일日]?/g,
+        (_,y,m,d)=>{values.date.push(y+'-'+Number(m)+'-'+Number(d));return ' ';})
+      .replace(/(\d),(?=\d{3}(?!\d))/g,'$1').replace(/(\d),(?=\d)/g,'$1.');
+    const currency={'$':'usd','€':'eur','₩':'krw','원':'krw','달러':'usd','유로':'eur','¥':'yen/yuan','£':'gbp'};
+    const units={'킬로그램':'kg','그램':'g','킬로미터':'km','미터':'m','리터':'l','퍼센트':'%','밀리미터':'mm','센티미터':'cm'};
+    for(const m of clean.matchAll(/(usd|krw|eur|gbp|[₩$€¥£])?[ \t]*([+−-]?\d+(?:\.\d+)?)[ \t]*(usd|krw|eur|gbp|원|달러|유로|킬로그램|그램|킬로미터|밀리미터|센티미터|미터|리터|퍼센트|%|(?:kg|mg|km\/h|km|cm|mm|ml|mph|°c|°f|gb|mb|hz|g|m|l)(?![a-z]))?/g)){
+      const [integer,fraction='']=m[2].replace('−','-').replace(/^\+/,'').split('.');
+      let last=fraction.length;
+      while(last&&fraction[last-1]==='0')last--;
+      const digits=fraction.slice(0,last);
+      const value=integer.replace(/^(-?)0+(?=\d)/,'$1')+(digits?'.'+digits:'');
+      values.number.push(value);
+      const cur=m[1]||(/^(usd|krw|eur|gbp|원|달러|유로)$/.test(m[3])?m[3]:null);
+      if(cur)values.money.push(value+' '+(currency[cur]||cur));
+      else if(m[3])values.unit.push(value+' '+(units[m[3]]||m[3]));
+    }
+    for(const v of Object.values(values))v.sort();
+    return values;
+  }
+  // Sweep by elapsed time. Ignore tiny edge overlaps between adjacent translations.
+  function qcGroups(left,right){
+    const sorted=rows=>rows.slice().sort((a,b)=>a.start-b.start||a.n-b.n);
+    const a=sorted(left),b=sorted(right),groups=[];
+    const paired=(x,y)=>Math.min(x.end,y.end)-Math.max(x.start,y.start)>=Math.min(x.end-x.start,y.end-y.start)/2;
+    let i=0,j=0;
+    while(i<a.length||j<b.length){
+      const x=a[i],y=b[j];
+      const group={source:[],target:[]};
+      if(x&&y&&paired(x,y)){
+        group.source.push(a[i++]);group.target.push(b[j++]);
+        while(i<a.length||j<b.length){
+          if(a[i]&&paired(a[i],b[j-1]))group.source.push(a[i++]);
+          else if(b[j]&&paired(a[i-1],b[j]))group.target.push(b[j++]);
+          else break;
+        }
+      }else if(!y||(x&&x.start<=y.start))group.source.push(a[i++]);
+      else group.target.push(b[j++]);
+      groups.push(group);
+    }
+    return groups;
+  }
+  function qcCompare(left,right,{limit=17,tolerance=100,terms=''}={}){
+    if(!Number.isInteger(limit)||limit<1||limit>80||!Number.isInteger(tolerance)||tolerance<0||tolerance>5000)throw Error('settings');
+    const pairs=glossary(terms);
+    const prepare=rows=>{
+      const marked=new Set();
+      let active;
+      for(const [i,r] of rows.entries()){
+        if(i&&r.start<rows[i-1].start)marked.add(r);
+        if(active&&active.end>r.start){marked.add(active);marked.add(r);}
+        if(!active||active.end<=r.end)active=r;
+      }
+      return marked;
+    };
+    const conflicts=new Set([...prepare(left),...prepare(right)]);
+    return qcGroups(left,right).map(({source,target})=>{
+      const flags=[],details=[];
+      const all=source.concat(target);
+      const start=Math.min(...all.map(r=>r.start)),end=Math.max(...all.map(r=>r.end));
+      const a=source.map(qcText).join(' '),b=target.map(qcText).join(' ');
+      const cps=Math.max(0,...target.map(r=>Array.from(qcText(r)).length*1000/(r.end-r.start)));
+      if(!a)flags.push('extra');
+      if(!b)flags.push('missing');
+      if(source.length>1||target.length>1)flags.push('group');
+      if(all.some(r=>conflicts.has(r)))flags.push('conflict');
+      if(cps>limit)flags.push('fast');
+      if(a&&b){
+        const ds=target[0].start-source[0].start;
+        const de=Math.max(...target.map(r=>r.end))-Math.max(...source.map(r=>r.end));
+        if(Math.max(Math.abs(ds),Math.abs(de))>tolerance){
+          flags.push('timing');
+          details.push('Δ '+ds+' / '+de+' ms');
+        }
+        const na=Array.from(a).length,nb=Array.from(b).length;
+        if(Math.max(na,nb)>=12&&(nb>na*3||na>nb*3))flags.push('length');
+        const src=qcTokens(a),dst=qcTokens(b);
+        for(const k of Object.keys(src)){
+          if(src[k].join('|')!==dst[k].join('|')){
+            flags.push(k);
+            details.push((src[k].join(', ')||'—')+' → '+(dst[k].join(', ')||'—'));
+          }
+        }
+        const lower=a.toLowerCase(),translation=b.toLowerCase();
+        for(const [from,to] of pairs)if(lower.includes(from)&&!translation.includes(to)){
+          if(!flags.includes('term'))flags.push('term');
+          details.push(from+' → '+to);
+        }
+      }
+      return {source,target,start,end,cps,flags,details};
+    });
+  }
+  function qcReport(groups,en,onlyIssues,settings){
+    const list=groups.filter(g=>!onlyIssues||g.flags.length);
+    const ids=rows=>rows.map(r=>'#'+r.n).join(', ')||'—';
+    return ['Caption Translate QC · '+(onlyIssues?(en?'Review requests':'수정 검토 요청'):(en?'Full report':'전체 보고서'))+' · '+list.length,
+      ...(settings?[settings.limit+' '+(en?'char/s':'자/초')+' · ±'+settings.tolerance+' ms']:[]),
+      en?'SRT time | Source → Translation | Peak target speed | Checks':'SRT 시각 | 원문 → 번역 | 번역 최고 속도 | 확인 항목',
+      ...list.map(g=>clock(g.start)+' – '+clock(g.end)+' | '+ids(g.source)+' → '+ids(g.target)+' | '+
+        g.cps.toFixed(1)+' '+(en?'char/s':'자/초')+' | '+(g.flags.map(k=>qcLabels[k][en?0:1]).join(', ')||'—'))].join('\n')+'\n';
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff, repairPlan, renderRepair, playbackIndex, playingAt, playbackLines, cueEnd, loopRange, frameTime, qcCompare, qcReport, qcTokens, glossary}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -263,6 +397,136 @@
   const media=cp('video');
   const hasPlayer=typeof media?.play==='function';
   let movie='',animation=0,screen=null,focusSpan=null,looping=false,lastText='',lastTick=-1;
+  const qc=id=>by('qc-'+id);
+  let translation=null,qcVersion=0,qcPending=null;
+  function resetQC(){
+    qcVersion++;
+    if(screen?.kind==='dual')clearScreen();
+    translation=qcPending=null;
+    qc('body').hidden=true;
+    qc('list').textContent=qc('result').textContent='';
+  }
+  function dualScreen(group){
+    if(!translation)return;
+    if(!movie||!Number.isFinite(media.duration)){
+      qcPending={group};
+      cp('file').focus();
+      by('player').scrollIntoView();
+      return;
+    }
+    qcPending=null;
+    clearScreen();
+    setScreen('dual',translation.index,msg('Source + translation','원문 + 번역'));
+    if(group)targetSpan(group.start,group.end);
+    if(!cp('pin').checked||getComputedStyle(by('player')).position!=='sticky')by('player').scrollIntoView();
+  }
+  function qcPage(){
+    const {list,page}=translation;
+    qc('prev').disabled=!page;
+    qc('next').disabled=page+20>=list.length;
+    qc('page').textContent=list.length?(page+1)+'–'+Math.min(page+20,list.length)+' / '+list.length:msg('No matches','해당 항목 없음');
+    qc('list').textContent='';
+    const node=(tag,text='',style='')=>{
+      const el=document.createElement(tag);
+      el.textContent=text;el.className=style;
+      return el;
+    };
+    for(const group of list.slice(page,page+20)){
+      const card=node('article'),header=node('div'),cells=node('div','','qc-grid');
+      const seek=node('button','▶ '+clock(group.start));
+      seek.type='button';
+      seek.onclick=()=>dualScreen(group);
+      header.append(seek,node('span',group.flags.length?group.flags.map(k=>qcLabels[k][en?0:1]).join(' · '):msg('No flags','표시 없음'),group.flags.length?'qc-flags':''));
+      header.append(node('small',group.cps.toFixed(1)+msg(' char/s','자/초')));
+      for(const [i,rows] of [group.source,group.target].entries()){
+        const cell=node('div','','qc-cell');
+        cell.append(node('strong',i?msg('Translation','번역'):msg('Source','원문')));
+        if(!rows.length)cell.append(' —');
+        for(const r of rows.slice(0,50)){
+          cell.append(node('small','#'+r.n+' · '+clock(r.start)+' – '+clock(r.end)));
+          const text=node('span',qcText(r));text.dir='auto';cell.append(text);
+        }
+        if(rows.length>50)cell.append('… +'+(rows.length-50));
+        cells.append(cell);
+      }
+      card.append(header,cells);
+      if(group.details.length)card.append(node('small',group.details.join(' · ').slice(0,500)));
+      qc('list').append(card);
+    }
+  }
+  function qcFilter(){
+    const k=qc('filter').value;
+    translation.page=0;
+    translation.list=translation.groups.filter(g=>k==='all'||(k==='issues'?g.flags.length:g.flags.includes(k)));
+    qcPage();
+  }
+  async function runQC(sample){
+    resetQC();
+    const id=qcVersion;
+    const examples=[
+      '1\n00:00:00,000 --> 00:00:01,800\n서울까지 12km\n\n2\n00:00:02,000 --> 00:00:03,000\n도착했습니다\n\n3\n00:00:03,500 --> 00:00:05,000\n2026년 5월 1일\n\n4\n00:00:05,200 --> 00:00:06,500\n요금은 5,000원입니다',
+      '1\n00:00:00,200 --> 00:00:01,800\n15 km to Seoul\n\n2\n00:00:03,500 --> 00:00:05,000\n2026-05-02\n\n3\n00:00:05,200 --> 00:00:06,500\nFare: ₩5,000\n\n4\n00:00:06,800 --> 00:00:07,900\nWelcome!'
+    ];
+    if(!sample&&(!qc('a').files.length||!qc('b').files.length)){
+      qc('result').textContent=msg('Choose both SRT files.','원문과 번역 SRT를 모두 선택하세요.');return;
+    }
+    qc('result').textContent=msg('Checking locally…','기기에서 검수 중…');
+    let side=0;
+    try{
+      const inputs=[];
+      for(const key of ['a','b']){
+        const text=sample?examples[side]:await read(qc(key).files[0]);
+        if(id!==qcVersion)return;
+        inputs.push(repairPlan(text).rows);
+        side++;
+      }
+      const limit=Number(qc('speed').value),tolerance=qc('tol').value===''?NaN:Number(qc('tol').value);
+      const groups=qcCompare(...inputs,{limit,tolerance,terms:qc('terms').value});
+      const issues=groups.filter(g=>g.flags.length).length;
+      translation={groups,limit,tolerance,index:inputs.map((rows,i)=>playbackIndex(rows.map(r=>({...r,lang:i}))))};
+      qc('body').hidden=false;
+      qc('result').textContent=(sample?msg('Fictional sample','가상 예시'):msg('Selected files','선택 파일'))+
+        ' · '+msg('Source / target ','원문 / 번역 ')+inputs[0].length+' / '+inputs[1].length+
+        ' · '+msg('Groups to review ','확인 후보 ')+issues+' / '+groups.length;
+      qc('filter').value=issues?'issues':'all';
+      qcFilter();
+    }catch(e){
+      if(id!==qcVersion)return;
+      qc('result').textContent=e.message==='terms'?msg('Use up to 50 source=translation pairs, 100 characters per field.','원문=번역 형식으로 각 100자 이하, 최대 50쌍을 입력하세요.'):
+        side===2?msg('Enter integer limits of 1–80 char/s and 0–5000 ms.','속도 1~80, 허용치 0~5000ms를 정수로 입력하세요.'):
+        (side?msg('Translation','번역'):msg('Source','원문'))+msg(' · Check UTF-8, 2 MB, 10,000 cues and SRT format.',' · UTF-8, 2MB, 1만 구간 및 SRT 형식을 확인하세요.')+
+        (/^\d+$/.test(e.message)?' #'+e.message:'');
+    }
+  }
+  if(qc('run')&&qc('filter')?.append){
+    for(const [key,labels] of Object.entries(qcLabels)){
+      const opt=document.createElement('option');
+      opt.value=key;opt.textContent=labels[en?0:1];qc('filter').append(opt);
+    }
+    for(const key of ['a','b'])qc(key).onchange=resetQC;
+    for(const key of ['speed','tol','terms'])qc(key).oninput=()=>{
+      if(key==='speed')qc('lang').value='custom';
+      resetQC();
+    };
+    qc('lang').onchange=()=>{
+      resetQC();
+      if(qc('lang').value!=='custom')qc('speed').value=qc('lang').value;
+    };
+    qc('run').onclick=()=>runQC(false);
+    qc('sample').onclick=()=>runQC(true);
+    qc('clear').onclick=()=>{resetQC();for(const k of ['a','b','terms'])qc(k).value='';};
+    qc('filter').onchange=qcFilter;
+    qc('prev').onclick=()=>{translation.page-=20;qcPage();};
+    qc('next').onclick=()=>{translation.page+=20;qcPage();};
+    qc('play').onclick=()=>dualScreen(null);
+    for(const k of ['full','todo'])qc(k).onclick=()=>{
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([qcReport(translation.groups,en,k==='todo',translation)],{type:'text/plain;charset=utf-8'}));
+      link.download='caption-translate-'+k+'.txt';
+      document.body.appendChild(link);
+      try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),2000);}
+    };
+  }
   function clearScreen(){
     screen=null;
     focusSpan=null;
@@ -283,8 +547,10 @@
     lastTick=t;
     cp('clock').textContent=clock(t);
     if(!screen)return;
-    const active=playingAt(screen.index,t,screen.edited);
-    const key=active.length+'|'+active.slice(0,4).map(r=>r.n).join(',');
+    const dual=screen.kind==='dual';
+    const active=dual?screen.index.flatMap(index=>playingAt(index,t,false).slice(0,2)):
+      playingAt(screen.index,t,screen.edited);
+    const key=active.length+'|'+active.slice(0,4).map(r=>dual?r.lang+'-'+r.n:r.n).join(',');
     if(!force&&lastText===key)return;
     lastText=key;
     const lines=[],stats=[];
@@ -293,7 +559,7 @@
       const ms=cueEnd(r,screen.edited)-r.start;
       const speed=Array.from(text.normalize().replace(/\s+/g,' ').trim()).length*1000/ms;
       lines.push(text);
-      stats.push('#'+r.n+' · '+(ms/1000).toFixed(3)+' s · '+speed.toFixed(1)+msg(' char/s','자/초'));
+      stats.push((dual?(r.lang?msg('Target ','번역 '):msg('Source ','원문 ')):'')+'#'+r.n+' · '+(ms/1000).toFixed(3)+' s · '+speed.toFixed(1)+msg(' char/s','자/초'));
     }
     if(active.length>4)stats.push('+'+(active.length-4));
     cp('lines').textContent=lines.join('\n');
@@ -304,7 +570,7 @@
     cp('mode').textContent=label;
     cp('notice').textContent='';
     for(const k of ['before','after']){
-      cp(k).disabled=kind==='input'||kind==='revision';
+      cp(k).disabled=kind==='input'||kind==='revision'||kind==='dual';
       cp(k).setAttribute('aria-pressed',String(!cp(k).disabled&&edited===(k==='after')));
     }
     cp('input').setAttribute('aria-pressed',String(kind==='input'));
@@ -415,7 +681,8 @@
       if(!movie||media.currentSrc!==movie)return;
       cp('board').hidden=false;
       cp('notice').textContent='';
-      if(plan)repairScreen();
+      if(qcPending)dualScreen(qcPending.group);
+      else if(plan)repairScreen();
       else if(session&&current>=0)comparisonScreen(!!chart.items[current].after);
       else inputScreen();
       updateScreen(true);
