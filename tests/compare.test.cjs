@@ -160,3 +160,39 @@ test('overview density counts only entries in filter, once per report index',()=
  const {density}=require('../compare.js');
  assert.deepEqual([...density([50,60,61,149],[0,1,3],{low:50,high:150},4)],[2,0,0,1]);
 });
+const {reviewKey,decodeReview,handoff}=require('../compare.js');
+test('review fingerprint binds ordered sources, view and timeline, independent of filenames',async()=>{
+ const base=await reviewKey(['A','B'],'all',[]);
+ for(const args of [[['B','A'],'all',[]],[['A','B','C'],'all',[]],
+   [['A','B'],'review',[]],[['A','B'],'all',[{}]],[['A','B\n'],'all',[]]])
+   assert.notEqual(await reviewKey(...args),base);
+ assert.equal(await reviewKey(['A','B'],'all',[]),base);
+});
+test('restore replays history in edit order, including reversals, discards unrelated fields',()=>{
+ const event={index:0,status:'approved',note:'<b>text</b>',at:10};
+ const saved={version:1,key:'k',current:0,events:[event,{...event,status:'fix',at:5,other:true}]};
+ const result=decodeReview(JSON.stringify(saved),'k',1);
+ assert.deepEqual(result.events[0],event);
+ assert.deepEqual(result.latest.get(0),{...event,status:'fix',at:5});
+});
+test('restore rejects mismatched, malformed and out of bounds decisions atomically',()=>{
+ const event={index:0,status:'pending',note:'ok',at:1};
+ const doc={key:'k',version:1,current:-1,events:[event]};
+ for(const edit of [{index:-1},{index:1},{index:0.5},{note:'x'.repeat(501)},{note:[]},{at:-1},{status:'constructor'}])
+   assert.throws(()=>decodeReview(JSON.stringify({...doc,events:[event,{...event,...edit}]}),'k',1));
+ for(const edit of [{key:'other'},{current:1},{version:2},{events:null}])
+   assert.throws(()=>decodeReview(JSON.stringify({...doc,...edit}),'k',1));
+ assert.throws(()=>decodeReview('{','k',1));
+});
+test('team text includes open decisions and timing but never event notes, names or dialogue',()=>{
+ const states=['pending','approved','hold','reviewed','fix'];
+ const labels=Object.fromEntries(states.map(s=>[s,s]));
+ const latest=new Map(states.map((status,i)=>[i,{status,note:'private'}]));
+ const items=states.map(()=>({stage:1,before:null,after:{start:'A',end:'B',text:'private'},name:'private'}));
+ const todo=handoff(items,latest,labels,true,true,'review');
+ assert.match(todo,/Review ranges only · 3/);
+ assert.match(todo,/#5 · Stage 2 · fix · — → A – B/);
+ assert.doesNotMatch(todo,/private|approved|reviewed/);
+ assert.doesNotMatch(handoff(items,latest,labels,false,false),/private/);
+ assert.match(handoff(items,latest,labels,false,false),/전체 변경 · 5/);
+});

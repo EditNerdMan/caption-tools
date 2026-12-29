@@ -36,6 +36,15 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #diff-map #map-pan{width:100%;height:24px;padding:0;margin:0;accent-color:#55e2ce}
 #map-track{cursor:grab}
 #map-progress{display:block;width:100%;accent-color:#55e2ce;height:10px;margin:8px 0}
+
+#rv{margin-top:14px;padding-top:14px;border-top:1px solid #577781;color:#cae0e4;font-size:13px}
+#rv header{color:white}
+#rv textarea{display:block;min-height:62px;max-width:100%;padding:9px 11px;font:15px/1.45 system-ui;resize:vertical;background:#f2f8f9;color:#152f35}
+#rv summary{cursor:pointer;padding:10px 0;color:#bbe6f0}
+#rv-list{padding:0;list-style:none;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#rv-list li{border-bottom:1px solid #577781;padding:6px 0}
+#rv #rv-save{background:#55e2ce;color:#10252c;font-weight:bold}
+#rv-message,#rv-confirm{color:#ffd363;margin-top:6px}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -113,6 +122,23 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <div id="map-state" role="status"></div>
 </div>
 <output id="map-info"></output>
+<section id="rv" hidden aria-labelledby="rv-title">
+<header><strong id="rv-title">Caption Review</strong><span id="rv-number"></span></header>
+<div class="map-row">
+<select id="rv-status" aria-label="Decision">
+<option value="pending">Pending</option><option value="reviewed">Reviewed</option>
+<option value="approved">Approved</option><option value="fix">Needs changes</option><option value="hold">On hold</option>
+</select><button type="button" id="rv-open">Next unresolved</button></div>
+<textarea id="rv-note" rows="2" maxlength="500" autocomplete="off" spellcheck="false" aria-label="Private note" placeholder="Private note · 500 characters"></textarea>
+<details id="rv-log"><summary id="rv-total"></summary><ol id="rv-list"></ol>
+<div class="map-row"><button type="button" id="rv-newer">Newer</button><button type="button" id="rv-older">Older</button></div></details>
+<div class="map-row"><button type="button" id="rv-save">Save work · JSON</button><button type="button" id="rv-load">Restore work</button><input id="rv-file" type="file" accept=".json,application/json" hidden></div>
+Private JSON includes notes and their history. Save before reloading or reanalyzing. Restore after comparing the same SRT files in the same order and report view.
+<div id="rv-confirm" hidden>Replace the current review?<button type="button" id="rv-replace">Replace</button><button type="button" id="rv-cancel">Cancel</button></div>
+<div class="map-row"><button type="button" id="rv-report">Team report · TXT</button><button type="button" id="rv-todo">Unresolved · TXT</button></div>
+TXT omits dialogue, filenames and notes. Includes all types in this report view.
+<div role="status" id="rv-message"></div>
+</section>
 <a class="diff-jump" style="color:#b6ebe4" href="#diff-copy">Skip to export</a>
 </section>
 <pre id="diff-report" role="region" aria-describedby="diff-status" tabindex="0" aria-label="Change report" hidden></pre>

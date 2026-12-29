@@ -98,7 +98,45 @@
     for(const i of indices)bins[Math.min(count-1,Math.floor(count*(starts[i]-bounds.low)/(bounds.high-bounds.low)))]++;
     return bins;
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density}; return; }
+  const decisions=['pending','reviewed','approved','fix','hold'];
+  const resolved=status=>status==='approved'||status==='reviewed';
+  const reviewLimit=32*1024*1024;
+  async function reviewKey(texts,view,items) {
+    const bytes=new TextEncoder().encode(JSON.stringify([texts,view,items]));
+    const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  function decodeReview(json,key,count) {
+    const doc=JSON.parse(json);
+    const valid=i=>Number.isInteger(i)&&i>=0&&i<count;
+    if(!key||doc?.version!==1||doc.key!==key||!Array.isArray(doc.events)||
+      !(doc.current===-1||valid(doc.current)))throw Error('Invalid review');
+    const latest=new Map();
+    const events=doc.events.map(({index,status,note,at})=>{
+      if(!valid(index)||!decisions.includes(status)||typeof note!=='string'||note.length>500||
+        !Number.isSafeInteger(at)||at<0||at>8640000000000000)throw Error('Invalid entry');
+      const event={index,status,note,at};
+      latest.set(index,event);
+      return event;
+    });
+    return {events,latest,current:doc.current};
+  }
+  // Only comparison metadata and controlled labels cross the team export boundary.
+  function handoff(items,latest,labels,onlyOpen,en,view='all') {
+    const lines=[];
+    items.forEach((item,index)=>{
+      const status=latest.get(index)?.status||'pending';
+      if(onlyOpen&&resolved(status))return;
+      const sides=[item.before,item.after].map(span=>span?span.start+' – '+span.end:'—');
+      lines.push('#'+(index+1)+' · '+(en?'Stage '+(item.stage+1):(item.stage+1)+'단계')+
+        ' · '+labels[status]+' · '+sides.join(' → '));
+    });
+    const title=onlyOpen?(en?'Unresolved':'미해결'):(en?'Team report':'전달용 보고서');
+    const scope=view==='review'?(en?'Review ranges only':'검토 구간만'):(en?'All changes':'전체 변경');
+    const key=en?'Entry · Stage · Status · Before → After (SRT)':'항목 · 단계 · 상태 · 수정 전 → 수정 후 (SRT)';
+    return ['Caption Review · '+title+' · '+scope+' · '+lines.length,key,...lines].join('\n')+'\n';
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -206,6 +244,156 @@
   const control=id=>by('map-'+id);
   const overview=control('overview'),slider=control('pan'),filter=control('filter');
   const pro=!!overview?.getContext;
+  const rv=id=>by('rv-'+id);
+  const reviewPanel=by('rv');
+  let session=null;
+  const choice=rv('status'),memo=rv('note');
+  function resetReview() {
+    session=null;
+    if(!reviewPanel)return;
+    reviewPanel.hidden=true;
+    memo.value=rv('file').value=rv('message').textContent='';
+    rv('log').open=false;
+    rv('total').textContent=rv('number').textContent='';
+    choice.value='pending';
+    rv('list').textContent='';
+    rv('confirm').hidden=true;
+  }
+  function historyPage() {
+    const {events,page,labels}=session;
+    rv('total').textContent=msg('History · ','변경 이력 · ')+events.length;
+    rv('newer').disabled=!page;
+    rv('older').disabled=page+20>=events.length;
+    const list=rv('list');
+    list.textContent='';
+    const end=events.length-page;
+    for(const event of events.slice(Math.max(0,end-20),end).reverse()){
+      const li=document.createElement('li');
+      const link=document.createElement('button');
+      link.type='button';
+      link.textContent='#'+(event.index+1)+' · '+labels[event.status];
+      link.onclick=()=>move(0,event.index);
+      li.append(link,' '+new Date(event.at).toLocaleString(),event.note?'\n'+event.note:'');
+      list.append(li);
+    }
+    list.scrollTop=0;
+  }
+  function syncReview() {
+    if(!session)return;
+    const entry=session.latest.get(current);
+    choice.disabled=memo.disabled=current<0;
+    choice.value=entry?.status||'pending';
+    memo.value=entry?.note||'';
+    rv('number').textContent=current<0?msg('Select a bar','막대 선택'):'#'+(current+1);
+    rv('open').disabled=chart.done.size===chart.items.length;
+  }
+  function recordStatus(status) {
+    if(!session){
+      if(resolved(status))chart.done.add(current);
+      else chart.done.delete(current);
+      return;
+    }
+    if(current<0)return;
+    const prev=session.latest.get(current);
+    const note=memo.value;
+    if((prev?.status||'pending')===status&&(prev?.note||'')===note)return;
+    const entry={index:current,status,note,at:Date.now()};
+    session.latest.set(current,entry);
+    session.events.push(entry);
+    if(resolved(status))chart.done.add(current);
+    else chart.done.delete(current);
+    session.page=0;
+    session.pending=null;
+    rv('confirm').hidden=true;
+    rv('message').textContent=msg('Unsaved changes','저장하지 않은 변경 있음');
+    syncReview();
+    historyPage();
+  }
+  function beginReview(texts,view) {
+    if(!reviewPanel||!chart||!pro)return;
+    const active=session={events:[],latest:new Map(),page:0,view,
+      labels:Object.fromEntries(Array.from(choice.options,o=>[o.value,o.textContent]))};
+    reviewPanel.hidden=false;
+    rv('save').disabled=rv('load').disabled=true;
+    historyPage();
+    syncReview();
+    reviewKey(texts,view,chart.items).then(key=>{
+      if(session!==active)return;
+      active.key=key;
+      rv('save').disabled=rv('load').disabled=false;
+    }).catch(()=>{
+      if(session===active)rv('message').textContent=msg('Use HTTPS for save and restore.','저장과 복원에는 HTTPS가 필요합니다.');
+    });
+  }
+  function reviewDownload(name,content,json=false) {
+    try{
+      const blob=new Blob([content],{type:json?'application/json':'text/plain;charset=utf-8'});
+      if(json&&blob.size>reviewLimit){
+        rv('message').textContent=msg('Work file exceeds 32 MiB.','작업 파일이 32MiB를 초과했습니다.');
+        return;
+      }
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='caption-review-'+name;
+      document.body.appendChild(a);
+      try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+      rv('message').textContent=msg('Download requested · ','다운로드 요청 · ')+a.download;
+    }catch{rv('message').textContent=msg('Download unavailable','다운로드 실패');}
+  }
+  function restoreReview(data) {
+    session.latest=data.latest;
+    session.events=data.events;
+    session.pending=null;
+    session.page=0;
+    chart.done.clear();
+    for(const [index,event] of data.latest)if(resolved(event.status))chart.done.add(index);
+    filter.value='all';
+    refreshFilter();
+    move(0,data.current<0?undefined:data.current);
+    historyPage();
+    rv('confirm').hidden=true;
+    rv('message').textContent=msg('Restored · ','복원 완료 · ')+data.events.length;
+  }
+  if(reviewPanel&&pro) {
+    choice.onchange=memo.onchange=()=>{recordStatus(choice.value);draw();};
+    rv('newer').onclick=()=>{session.page-=20;historyPage();};
+    rv('older').onclick=()=>{session.page+=20;historyPage();};
+    rv('open').onclick=()=>{
+      const next=advance(chart.items.map((_,i)=>i),current,1,chart.done);
+      if(next>=0)move(0,next);
+    };
+    rv('save').onclick=()=>reviewDownload('work.json',JSON.stringify({
+      version:1,key:session.key,events:session.events,current
+    }),true);
+    for(const kind of ['report','todo'])rv(kind).onclick=()=>reviewDownload(kind+'-'+session.view+'.txt',
+      handoff(chart.items,session.latest,session.labels,kind==='todo',en,session.view));
+    rv('load').onclick=()=>rv('file').click();
+    rv('cancel').onclick=()=>{session.pending=null;rv('confirm').hidden=true;};
+    rv('replace').onclick=()=>{if(session.pending)restoreReview(session.pending);};
+    rv('file').onchange=async()=>{
+      const input=rv('file'),file=input.files[0],active=session;
+      input.value='';
+      if(!file||!active)return;
+      const ticket=active.ticket={};
+      active.pending=null;
+      rv('confirm').hidden=true;
+      try{
+        if(file.size>reviewLimit)throw Error();
+        const bytes=await file.arrayBuffer();
+        if(active!==session||ticket!==session.ticket)return;
+        const data=decodeReview(new TextDecoder('utf-8',{fatal:true}).decode(bytes),active.key,chart.items.length);
+        if(active.events.length){
+          active.pending=data;
+          rv('confirm').hidden=false;
+          rv('message').textContent='';
+        }else restoreReview(data);
+      }catch{
+        if(active===session&&ticket===session.ticket)rv('message').textContent=msg(
+          'Cannot restore. Check SRT contents, order, report view and JSON (max 32 MiB).',
+          '복원 실패. 자막 내용·순서·보고서 보기와 JSON 파일(최대 32MiB)을 확인하세요.');
+      }
+    };
+  }
   function refreshFilter() {
     chart.indices=matches(chart.items,filter.value);
     chart.visible=new Set(chart.indices);
@@ -274,14 +462,14 @@
     control('pending').onclick=()=>navigate(1,true);
     control('auto').onclick=()=>{
       if(!chart.visible.has(current))return;
-      chart.done.add(current);
+      recordStatus('reviewed');
       const next=advance(chart.indices,current,1,chart.done);
       if(next>=0)move(0,next);
       else draw();
     };
     control('done').onclick=()=>{
       if(!chart.visible.has(current))return;
-      if(!chart.done.delete(current))chart.done.add(current);
+      recordStatus(chart.done.has(current)?'pending':'reviewed');
       draw();
     };
     control('fit').onclick=()=>{chart.cursor=null;windowAt(chart.low,chart.high-chart.low);};
@@ -448,6 +636,7 @@
     if (!step && target===undefined) {
       setEntry('');
       current=-1;
+      syncReview();
       draw();
       details.textContent=text;
       details.scrollTop=0;
@@ -463,6 +652,7 @@
       if(!keepView&&(t<low||t>=high))chart.view=viewport(chart,t,high-low);
     }
     draw();
+    syncReview();
     setEntry(String(current+1));
     const {start,title}=headings[current];
     const mark=document.createElement('mark');
@@ -540,6 +730,7 @@
     if(pilot)pilot.hidden=true;
     current=-1;
     headings=[];
+    resetReview();
     chart=null;
     drag=null;
     suppress=false;
@@ -695,6 +886,7 @@
         if(steps) {
           headings=entries(data.text);
           showMap(data.timeline,staged);
+          beginReview(texts,view);
           steps.hidden=headings.length<2;
           if(jump && headings.length>2){
             jump.hidden=false;

@@ -35,6 +35,15 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #diff-map #map-pan{width:100%;height:24px;padding:0;margin:0;accent-color:#55e2ce}
 #map-track{cursor:grab}
 #map-progress{display:block;width:100%;accent-color:#55e2ce;height:10px;margin:8px 0}
+
+#rv{margin-top:14px;padding-top:14px;border-top:1px solid #577781;color:#cae0e4;font-size:13px}
+#rv header{color:white}
+#rv textarea{display:block;min-height:62px;max-width:100%;padding:9px 11px;font:15px/1.45 system-ui;resize:vertical;background:#f2f8f9;color:#152f35}
+#rv summary{cursor:pointer;padding:10px 0;color:#bbe6f0}
+#rv-list{padding:0;list-style:none;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#rv-list li{border-bottom:1px solid #577781;padding:6px 0}
+#rv #rv-save{background:#55e2ce;color:#10252c;font-weight:bold}
+#rv-message,#rv-confirm{color:#ffd363;margin-top:6px}
 </style></head><body>
 <nav><a href="./" id="home">← EditNerdMan</a><a id="lang" href="check-en.html">English</a></nav>
 <h1 id="heading">SRT 자막 검사기</h1><p id="intro">SRT 파일을 선택하면 자막이 겹치는 구간, 잘못된 종료 시각, 빈 문안, 초당 글자 수를 검사합니다. 로그인이나 서버 업로드 없이 브라우저에서 사용하세요.</p>
@@ -111,6 +120,23 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <div id="map-state" role="status"></div>
 </div>
 <output id="map-info"></output>
+<section id="rv" hidden aria-labelledby="rv-title">
+<header><strong id="rv-title">Caption Review</strong><span id="rv-number"></span></header>
+<div class="map-row">
+<select id="rv-status" aria-label="검토 상태">
+<option value="pending">미검토</option><option value="reviewed">검토 완료</option>
+<option value="approved">승인</option><option value="fix">수정 필요</option><option value="hold">보류</option>
+</select><button type="button" id="rv-open">다음 미해결</button></div>
+<textarea id="rv-note" rows="2" maxlength="500" autocomplete="off" spellcheck="false" aria-label="개인 메모" placeholder="개인 메모 · 최대 500자"></textarea>
+<details id="rv-log"><summary id="rv-total"></summary><ol id="rv-list"></ol>
+<div class="map-row"><button type="button" id="rv-newer">최신순으로 이동</button><button type="button" id="rv-older">이전 기록</button></div></details>
+<div class="map-row"><button type="button" id="rv-save">작업 저장 · JSON</button><button type="button" id="rv-load">작업 복원</button><input id="rv-file" type="file" accept=".json,application/json" hidden></div>
+개인용 JSON에는 메모와 수정 이력이 남습니다. 새로고침·재분석 전에 저장하세요. 같은 자막을 같은 순서와 보고서 보기로 분석한 후 복원하세요.
+<div id="rv-confirm" hidden>현재 검토 기록을 교체할까요?<button type="button" id="rv-replace">교체</button><button type="button" id="rv-cancel">취소</button></div>
+<div class="map-row"><button type="button" id="rv-report">전달용 보고서 · TXT</button><button type="button" id="rv-todo">미해결 목록 · TXT</button></div>
+TXT에는 대사·파일명·메모를 제외하고 현재 보고서의 모든 유형을 반영합니다.
+<div role="status" id="rv-message"></div>
+</section>
 <a class="diff-jump" style="color:#b6ebe4" href="#diff-copy">내보내기로 이동</a>
 </section>
 <pre id="diff-report" role="region" aria-describedby="diff-status" tabindex="0" aria-label="변경점 보고서" hidden></pre>

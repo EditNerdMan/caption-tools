@@ -3,6 +3,21 @@
 
 ### Caption Diff · 자막 변경점 분석
 
+### Caption Review · 검토 작업 저장과 복원
+
+[Try Caption Review](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff) · [한국어 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)
+
+1. Select a timeline bar or **Next unresolved**. Set a decision and enter a private note. Leave the field to record it. Reviewed and approved entries count as complete. Pending, needs changes and on hold remain open.
+2. Choose **Save work · JSON** before changing files, switching report views or reloading. This unencrypted local file contains the full note history, including earlier versions. Keep it private. There is no server backup. Work files support up to 32 MiB.
+3. Compare the same SRT contents in the same order and detailed report view. Choose **Restore work** and your JSON. The browser matches a SHA-256 fingerprint of the decoded inputs, view and timeline. A mismatch leaves current work intact. The fingerprint checks compatibility only. Use work files you trust.
+4. Use **Team report** or **Unresolved** for a TXT handoff. Both include entry numbers, stage, status and SRT times across the report view, regardless of timeline filter. They exclude notes, filenames and dialogue. Summary mode has no timeline or review workspace.
+
+막대를 누르거나 **다음 미해결**로 이동해 상태를 지정하세요. 메모는 입력란을 벗어나면 기록됩니다. 검토 완료와 승인은 완료로, 미검토·수정 필요·보류는 미해결로 집계합니다. 변경 이력의 번호를 누르면 해당 항목으로 돌아갑니다.
+
+파일을 바꾸거나 보고서 보기를 전환하거나 새로고침하기 전에 **작업 저장 · JSON**을 누르세요. 이전 메모까지 담긴 암호화되지 않은 개인용 파일입니다. 자동 백업은 없으며 최대 32MiB까지 지원합니다. 같은 내용과 순서, 같은 상세 보고서 보기에서 **작업 복원**을 선택하세요. 줄바꿈 등 자막 내용이 달라지면 복원이 거부될 수 있습니다. 일치 확인은 작업 호환성 검사이므로 신뢰하는 파일만 사용하세요.
+
+제작진에게는 **전달용 보고서 · TXT** 또는 **미해결 목록 · TXT**를 이용하세요. 현재 보고서의 항목 번호·단계·상태·시각을 담고 대사·파일명·개인 메모는 제외합니다. 타임라인 필터에 관계없이 적용되며 시각이 없는 요약 보기에서는 검토 기능이 숨겨집니다.
+
 **Caption Timeline Pro** · [Try the interactive timeline](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff)
 
 Select a change type, then choose **Mark & advance** to visit the next pending entry in report order. **Next pending** skips without marking. The density strip counts each entry once at its earliest start. Click the strip to zoom, drag to pan, or enter an SRT time such as `00:00:01.120` within the displayed dataset. The timeline filter leaves the full report and TXT unchanged. Using the full report controls can clear the filter. Marks live only in this view and reset when you rerun, change report view or reload.
