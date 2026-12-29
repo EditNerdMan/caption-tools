@@ -3,7 +3,13 @@
 
 ### Caption Diff · 자막 변경점 분석
 
-**Caption Timeline** · Select a bar to highlight its report entry. Each pair of tracks shows the two sides of an edit on the same SRT clock. The scale fits the displayed changes. A notch marks a reported internal gap. Click again to cycle overlapping entries, or use the report navigation below. Narrow changes have a minimum display width. Check exact times in the report. Summary mode and empty results hide the timeline.
+**Caption Timeline Pro** · [Try the interactive timeline](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff)
+
+Select a change type, then choose **Mark & advance** to visit the next pending entry in report order. **Next pending** skips without marking. The density strip counts each entry once at its earliest start. Click the strip to zoom, drag to pan, or enter an SRT time such as `00:00:01.120` within the displayed dataset. The timeline filter leaves the full report and TXT unchanged. Using the full report controls can clear the filter. Marks live only in this view and reset when you rerun, change report view or reload.
+
+**[한국어 타임라인 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)** · 유형을 고르고 **완료 후 다음**을 누르면 다음 미검토 항목으로 이동합니다. **다음 미검토**는 현재 항목을 완료 처리하지 않습니다. 변경 밀도는 항목마다 가장 이른 시작 시각으로 한 번씩 집계합니다. 밀도 막대를 눌러 확대하고 드래그로 이동하거나 변경 범위 안의 SRT 시각을 입력하세요. 타임라인 필터는 보고서와 TXT를 바꾸지 않습니다. 보고서에서 필터 밖 항목으로 이동하면 필터가 풀립니다. 검토 표시는 현재 화면에서만 유지되며 재분석, 보고서 보기 변경, 새로고침 시 초기화됩니다.
+
+**Timeline tracks** · Select a bar to highlight its report entry. Each pair of tracks shows the two sides of an edit on the same SRT clock. The scale fits the displayed changes. A notch marks a reported internal gap. Click again to cycle overlapping entries, or use the report navigation below. Narrow changes have a minimum display width. Check exact times in the report. Summary mode and empty results hide the timeline.
 
 **자막 변경 타임라인** · 막대를 선택하면 보고서의 해당 항목이 강조됩니다. 단계마다 수정 전후를 같은 SRT 눈금에 맞추고 표시된 변경 구간에 맞춰 확대합니다. 막대 안의 틈은 보고서가 감지한 중간 공백입니다. 겹친 항목은 반복 클릭하거나 보고서 아래 이동 버튼으로 확인하세요. 짧은 막대는 선택할 수 있게 넓혀 표시하므로 정확한 시각은 보고서에서 확인하세요. 요약 모드와 변경 내역이 없는 경우에는 타임라인이 숨겨집니다.
 

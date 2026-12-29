@@ -23,6 +23,19 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 #map-key span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:var(--ink)}
 #map-track{display:block;width:100%;cursor:pointer;touch-action:pan-y}
 #diff-map #map-info{display:block;font-size:14px;color:white;overflow-wrap:anywhere;margin-top:4px}
+
+#diff-map [hidden]{display:none}
+#map-tools,#map-review{display:block;font-size:13px;color:#cae0e4}
+#diff-map .map-row{gap:6px;margin:8px 0}
+#diff-map :is(button,select,input[type=text]){color:white;background:#203e48;border:1px solid #577781;font:inherit;min-height:44px;padding:6px 10px;border-radius:8px;box-sizing:border-box;margin:0}
+#diff-map :is(select,#map-time){flex:1 1 119px;min-width:105px;width:120px}
+#diff-map #map-done{color:#10252c;background:#55e2ce;font-weight:700}
+#diff-map :focus-visible{outline:2px solid #ffd363;outline-offset:2px}
+#map-window{font-variant-numeric:tabular-nums;margin-left:auto}
+#map-overview{display:block;width:100%;height:36px;cursor:crosshair;touch-action:pan-y}
+#diff-map #map-pan{width:100%;height:24px;padding:0;margin:0;accent-color:#55e2ce}
+#map-track{cursor:grab}
+#map-progress{display:block;width:100%;accent-color:#55e2ce;height:10px;margin:8px 0}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -82,11 +95,25 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <a class="diff-jump" href="#diff-copy">Skip to export</a>
 </div>
 <section id="diff-map" hidden aria-labelledby="map-name">
-<header><strong id="map-name">Caption Timeline</strong><span id="map-count"></span></header>
+<header><strong id="map-name">Caption Timeline Pro</strong><span id="map-count"></span></header>
 <div id="map-key"><span style="--ink:#55e2ce">Timing</span><span style="--ink:#b4a0ff">Text / structure</span><span style="--ink:#ff987e">Added / removed</span><span style="--ink:#ffd363">Review</span></div>
+<div id="map-tools" hidden>
+<div class="map-row"><select id="map-filter" aria-label="Timeline filter"><option value="all">All changes</option><option value="review">Review ranges</option><option value="timing">Timing</option><option value="text">Text</option><option value="both">Text + timing</option><option value="added">Added</option><option value="removed">Removed</option><option value="split">Split</option><option value="merge">Merge</option><option value="resegment">Resegmented</option></select>
+<button type="button" id="map-out">− Zoom out</button><button type="button" id="map-in">+ Zoom in</button><button type="button" id="map-fit">Fit</button>
+<input id="map-time" type="text" maxlength="12" placeholder="00:00:00.000" aria-label="SRT time HH:MM:SS.mmm"><button type="button" id="map-seek">Go</button></div>
+<div class="map-row"><span>Change density</span><span id="map-window"></span></div>
+<canvas id="map-overview" aria-hidden="true"></canvas>
+<input type="range" min="0" step="1" id="map-pan" aria-label="Pan timeline">
+</div>
 <canvas id="map-track" role="img" aria-describedby="map-tip" aria-label="Changed ranges by SRT time for each stage"></canvas>
-<div id="map-tip">Select a bar to read its entry. Click again to cycle through overlapping changes.</div>
+<div id="map-tip">Drag to pan. Select a bar or repeat to cycle. Filters affect only the timeline. Review marks reset on a new analysis or report view.</div>
+<div id="map-review" hidden>
+<div class="map-row"><button type="button" id="map-prev">Previous</button><button type="button" id="map-next">Next</button><button type="button" id="map-done">Mark reviewed</button><button type="button" id="map-auto">Mark &amp; advance</button><button type="button" id="map-pending">Next pending</button></div>
+<progress id="map-progress" aria-label="Review progress"></progress>
+<div id="map-state" role="status"></div>
+</div>
 <output id="map-info"></output>
+<a class="diff-jump" style="color:#b6ebe4" href="#diff-copy">Skip to export</a>
 </section>
 <pre id="diff-report" role="region" aria-describedby="diff-status" tabindex="0" aria-label="Change report" hidden></pre>
 <div id="diff-steps" role="group" aria-label="Browse report entries" hidden>

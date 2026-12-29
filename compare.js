@@ -68,7 +68,37 @@
     if(!hits.length)return -1;
     return hits[(hits.findIndex(b=>b.index===selected)+1)%hits.length].index;
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit}; return; }
+  function parseTime(value) {
+    const m=/^(\d{1,2}):([0-5]\d):([0-5]\d)(?:[.,](\d{1,3}))?$/.exec(value.trim());
+    return m?milliseconds(m[1]+':'+m[2]+':'+m[3]+','+(m[4]||'').padEnd(3,'0')):null;
+  }
+  function clock(ms) {
+    return [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60]
+      .map(n=>String(n).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0');
+  }
+  function viewport(bounds,center,length) {
+    const size=Math.min(bounds.high-bounds.low,Math.max(1,Math.round(length)));
+    const low=Math.max(bounds.low,Math.min(bounds.high-size,Math.round(center-size/2)));
+    return {low,high:low+size};
+  }
+  function matches(items,type) {
+    return items.flatMap((item,i)=>type==='all'||item.type===type?[i]:[]);
+  }
+  function advance(indices,current,dir,skip=new Set()) {
+    const start=indices.indexOf(current),n=indices.length;
+    for(let i=1;i<=n;i++) {
+      const index=indices[((start<0&&dir<0?0:start)+dir*i+n)%n];
+      if(!skip.has(index))return index;
+    }
+    return -1;
+  }
+  // Count each report entry once, using its earliest available SRT start.
+  function density(starts,indices,bounds,count) {
+    const bins=new Uint32Array(count);
+    for(const i of indices)bins[Math.min(count-1,Math.floor(count*(starts[i]-bounds.low)/(bounds.high-bounds.low)))]++;
+    return bins;
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
@@ -173,12 +203,146 @@
   const panel=by('diff-map'),track=by('map-track'),info=by('map-info');
   let chart=null;
   const left=76,rowHeight=34,top=29;
+  const control=id=>by('map-'+id);
+  const overview=control('overview'),slider=control('pan'),filter=control('filter');
+  const pro=!!overview?.getContext;
+  function refreshFilter() {
+    chart.indices=matches(chart.items,filter.value);
+    chart.visible=new Set(chart.indices);
+    chart.bins=density(chart.starts,chart.indices,chart,96);
+  }
+  function windowAt(center,size=chart.view.high-chart.view.low) {
+    chart.view=viewport(chart,center,size);
+    draw();
+  }
+  function overviewBar(width,scale) {
+    const {low,high,indices,view,bins,done}=chart;
+    const size=view.high-view.low,total=high-low;
+    const x=t=>width*(t-low)/total;
+    overview.width=Math.round(width*scale);
+    overview.height=36*scale;
+    const c=overview.getContext('2d');
+    c.scale(scale,scale);
+    c.fillStyle='#203e48';
+    c.fillRect(0,0,width,36);
+    const peak=Math.max(1,...bins);
+    c.fillStyle='#55e2ce';
+    bins.forEach((v,i)=>{
+      const h=30*Math.sqrt(v/peak);
+      c.fillRect(i*width/bins.length,34-h,width/bins.length-1,h);
+    });
+    const w=Math.max(2,x(view.high)-x(view.low));
+    const start=Math.min(width-w,x(view.low));
+    c.fillStyle='#071418ab';
+    c.fillRect(0,0,start,36);
+    c.fillRect(start+w,0,width-start-w,36);
+    c.strokeStyle='white';
+    c.strokeRect(start+.5,.5,w-1,35);
+    slider.max=String(total-size);
+    slider.value=String(view.low-low);
+    slider.disabled=size===total;
+    slider.setAttribute('aria-valuetext',clock(view.low));
+    control('out').disabled=size===total;
+    control('in').disabled=size<=100;
+    control('window').textContent=clock(view.low)+' – '+clock(view.high);
+    const completed=indices.reduce((sum,i)=>sum+Number(done.has(i)),0);
+    const progress=control('progress');
+    progress.max=indices.length||1;
+    progress.value=completed;
+    control('done').disabled=!chart.visible.has(current);
+    control('auto').disabled=!chart.visible.has(current)||done.has(current);
+    control('done').textContent=done.has(current)?msg('Undo review','완료 취소'):msg('Mark reviewed','검토 완료');
+    control('pending').disabled=completed===indices.length;
+    for(const id of ['prev','next'])control(id).disabled=!indices.length;
+    const status=indices.length?msg('Reviewed ','검토 완료 ')+completed+' / '+indices.length+
+      ' · '+Math.floor(100*completed/indices.length)+'%':msg('No matching changes','해당 유형의 변경 없음');
+    control('state').textContent=status+' · '+msg('Total ','전체 ')+done.size+' / '+chart.items.length;
+  }
+  function navigate(dir,pending=false) {
+    const index=advance(chart.indices,current,dir,pending?chart.done:undefined);
+    if(index>=0)move(0,index);
+  }
+  let drag=null,suppress=false;
+  if(pro) {
+    filter.onchange=()=>{
+      refreshFilter();
+      move(0);
+      navigate(1);
+    };
+    control('prev').onclick=()=>navigate(-1);
+    control('next').onclick=()=>navigate(1);
+    control('pending').onclick=()=>navigate(1,true);
+    control('auto').onclick=()=>{
+      if(!chart.visible.has(current))return;
+      chart.done.add(current);
+      const next=advance(chart.indices,current,1,chart.done);
+      if(next>=0)move(0,next);
+      else draw();
+    };
+    control('done').onclick=()=>{
+      if(!chart.visible.has(current))return;
+      if(!chart.done.delete(current))chart.done.add(current);
+      draw();
+    };
+    control('fit').onclick=()=>{chart.cursor=null;windowAt(chart.low,chart.high-chart.low);};
+    for(const [id,factor] of [['in',.5],['out',2]])control(id).onclick=()=>{
+      const {low,high}=chart.view;
+      const anchor=chart.cursor??chart.starts[current];
+      windowAt(anchor>=low&&anchor<high?anchor:(low+high)/2,Math.max(100,(high-low)*factor));
+    };
+    slider.oninput=()=>{
+      const size=chart.view.high-chart.view.low;
+      windowAt(chart.low+Number(slider.value)+size/2);
+    };
+    const time=control('time');
+    control('seek').onclick=()=>{
+      const t=parseTime(time.value);
+      if(t===null||t<chart.low||t>chart.high) {
+        control('state').textContent=msg('Enter a time between ','입력 가능 시각 ')+clock(chart.low)+' – '+clock(chart.high);
+        time.focus();
+        return;
+      }
+      chart.cursor=t;
+      windowAt(t,Math.min(10000,chart.view.high-chart.view.low));
+    };
+    time.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();control('seek').click();}};
+    for(const surface of [track,overview]) {
+      const pan=e=>{
+        if(!drag||drag.id!==e.pointerId||!chart)return;
+        const delta=e.clientX-drag.start;
+        if(surface===track && !suppress && Math.abs(delta)<5)return;
+        const rect=surface.getBoundingClientRect();
+        if(surface===overview) {
+          const total=chart.high-chart.low;
+          windowAt(chart.low+(e.clientX-rect.left)*total/rect.width,
+            drag.size===total?Math.max(100,total/4):drag.size);
+        }
+        else if(rect.width>left+4) {
+          suppress=true;
+          windowAt(drag.center-delta*drag.size/(rect.width-left-4));
+        }
+      };
+      surface.onpointerdown=e=>{
+        if(!chart||e.button!==0||!e.isPrimary)return;
+        suppress=false;
+        const {low,high}=chart.view;
+        drag={id:e.pointerId,start:e.clientX,center:(low+high)/2,size:high-low};
+        surface.setPointerCapture(e.pointerId);
+        pan(e);
+      };
+      surface.onpointermove=pan;
+      surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=()=>{drag=null;};
+    }
+  }
   function draw() {
     if(!chart || panel.hidden)return;
-    const {low,high,lanes,names,items}=chart;
+    const {lanes,names,items}=chart;
+    const {low,high}=chart.view;
     const width=track.clientWidth,height=top+names.length*rowHeight+4;
     if(width<=left+8)return;
     const scale=Math.min(window.devicePixelRatio||1,3);
+    if(pro)overviewBar(width,scale);
+    chart.painted=[];
     track.style.height=height+'px';
     track.width=Math.round(width*scale);
     track.height=Math.round(height*scale);
@@ -208,14 +372,22 @@
       ctx.fillStyle='#37535c';
       for(let k=1;k<ticks*4;k++)ctx.fillRect(left+span*k/(ticks*4),y,1,28);
       let active;
+      chart.painted[i]=[];
       for(const b of lanes[i]) {
-        b.x=Math.min(x(b.start),left+span-3);
-        b.right=Math.max(b.x+3,x(b.end));
+        if(b.end<=low||b.start>=high||(pro&&!chart.visible.has(b.index)))continue;
+        chart.painted[i].push(b);
+        b.x=Math.max(left,Math.min(x(b.start),left+span-3));
+        b.right=Math.min(left+span,Math.max(b.x+3,x(b.end)));
         ctx.fillStyle=b.type==='review'?'#ffd363':b.type==='timing'?'#55e2ce':
           ['added','removed'].includes(b.type)?'#ff987e':'#b4a0ff';
         ctx.fillRect(b.x,y+4,b.right-b.x-1,20);
         ctx.fillStyle='#10252c';
-        for(const [a,z] of b.gaps)ctx.fillRect(x(a),y+4,Math.max(1,x(z)-x(a)),20);
+        for(const [a,z] of b.gaps)if(z>low&&a<high)
+          ctx.fillRect(Math.max(left,x(a)),y+4,Math.max(1,x(Math.min(high,z))-x(Math.max(low,a))),20);
+        if(chart.done.has(b.index)) {
+          ctx.fillStyle='white';
+          ctx.fillRect(b.x,y+25,b.right-b.x-1,2);
+        }
         if(b.index===current)active=b;
       }
       if(active) {
@@ -224,6 +396,10 @@
         ctx.strokeRect(active.x-1,y+2,active.right-active.x+1,24);
       }
     });
+    if(chart.cursor!=null&&chart.cursor>=low&&chart.cursor<=high){
+      ctx.fillStyle='#ff637d';
+      ctx.fillRect(x(chart.cursor)-1,top,2,height-top);
+    }
     const item=items[current];
     info.textContent=item?[headings[current].title,...['before','after'].flatMap((key,i)=>
       item[key]?[names[2*item.stage+i]+' '+item[key].start+' → '+item[key].end,
@@ -233,7 +409,15 @@
     if(!track?.getContext || !items?.length || items.length!==headings.length)return;
     const names=staged?msg(['1 Original','1 Interim','2 Interim','2 Final'],
       ['1 원본','1 중간본','2 중간본','2 최종본']):msg(['Original','Revision'],['원본','수정본']);
-    chart={...layout(items),items,names};
+    chart={...layout(items),items,names,done:new Set(),cursor:null};
+    chart.view={low:chart.low,high:chart.high};
+    if(pro) {
+      chart.starts=items.map(item=>Math.min(...[item.before,item.after].filter(Boolean).map(r=>milliseconds(r.start))));
+      filter.value='all';
+      control('time').value='';
+      control('tools').hidden=control('review').hidden=false;
+      refreshFilter();
+    }
     by('map-count').textContent=msg('Entries · '+items.length, '항목 '+items.length+'건');
     panel.hidden=false;
     draw();
@@ -246,11 +430,11 @@
       }).observe(track);
     } else window.addEventListener('resize',draw);
     track.onclick=event=>{
-      if(!chart)return;
+      if(!chart||suppress)return;
       const rect=track.getBoundingClientRect();
       const lane=Math.floor((event.clientY-rect.top-top)/rowHeight);
-      const index=hit(chart.lanes[lane]||[],event.clientX-rect.left,current);
-      if(index>=0)move(0,index);
+      const index=hit(chart.painted[lane]||[],event.clientX-rect.left,current);
+      if(index>=0)move(0,index,true);
     };
   }
   function setEntry(value) {
@@ -258,7 +442,7 @@
     number.value=value;
     number.removeAttribute?.('aria-invalid');
   }
-  function move(step,target) {
+  function move(step,target,keepView=false) {
     if (!visibleReport() || !headings.length) return;
     const text=details.textContent;
     if (!step && target===undefined) {
@@ -272,6 +456,12 @@
     }
     const n=headings.length;
     current=target ?? (current<0?(step>0?0:n-1):(current+step+n)%n);
+    if(chart&&pro) {
+      if(!chart.visible.has(current)){filter.value='all';refreshFilter();}
+      chart.cursor=null;
+      const t=chart.starts[current],{low,high}=chart.view;
+      if(!keepView&&(t<low||t>=high))chart.view=viewport(chart,t,high-low);
+    }
     draw();
     setEntry(String(current+1));
     const {start,title}=headings[current];
@@ -351,6 +541,9 @@
     current=-1;
     headings=[];
     chart=null;
+    drag=null;
+    suppress=false;
+    if(pro){overview.width=0;control('time').value='';}
     if(panel)panel.hidden=true;
     if(info)info.textContent='';
     if(track?.getContext)track.width=0;

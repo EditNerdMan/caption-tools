@@ -130,3 +130,33 @@ test('repeated hits cycle stacked changes without selecting empty space',()=>{
  assert.equal(hit(bars,10,6),3);
  assert.equal(hit(bars,55,3),-1);
 });
+test('seek accepts elapsed SRT hours, fractional seconds and both separators',()=>{
+ const {parseTime}=require('../compare.js');
+ assert.equal(parseTime('25:00:00,120'),90000120);
+ assert.equal(parseTime('25:00:00.12'),90000120);
+ assert.equal(parseTime('0:00:00'),0);
+ for(const bad of ['','00:60:00','00:00:60','00:00:01.0000','-00:00:03'])assert.equal(parseTime(bad),null);
+});
+test('zoom and drag stay inside changed time bounds',()=>{
+ const {viewport}=require('../compare.js');
+ const bounds={low:200,high:5000};
+ assert.deepEqual(viewport(bounds,400,9000),bounds);
+ assert.deepEqual(viewport(bounds,-3,500),{low:200,high:700});
+ assert.deepEqual(viewport(bounds,6000,500),{low:4500,high:5000});
+ assert.deepEqual(viewport(bounds,2500,200),{low:2400,high:2600});
+});
+test('filter preserves report indexes and pending navigation wraps once',()=>{
+ const {matches,advance}=require('../compare.js');
+ const rows=['text','review','both','review'].map(type=>({type}));
+ const indices=matches(rows,'review');
+ assert.deepEqual(indices,[1,3]);
+ assert.equal(advance(indices,-1,-1),3);
+ assert.equal(advance(indices,3,1),1);
+ assert.equal(advance(indices,1,1,new Set([3])),1);
+ assert.equal(advance(indices,1,1,new Set([1,3])),-1);
+ assert.equal(advance(matches(rows,'split'),-1,1),-1);
+});
+test('overview density counts only entries in filter, once per report index',()=>{
+ const {density}=require('../compare.js');
+ assert.deepEqual([...density([50,60,61,149],[0,1,3],{low:50,high:150},4)],[2,0,0,1]);
+});
