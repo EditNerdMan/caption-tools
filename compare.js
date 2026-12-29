@@ -124,7 +124,7 @@
   const navigation=by('diff-nav'),fix=by('diff-fix');
   const actions=by('diff-actions'), feedback=by('diff-feedback');
   let worker=null, activeDemo=null, reportName='';
-  const exportSource=by('diff-source'),sampleIssue=by('diff-issue');
+  const exportSource=by('diff-source'),sampleIssue=by('diff-issue'),pilot=by('diff-pilot');
   const visibleReport=()=>!details.hidden && !!details.textContent;
   const steps=by('diff-steps'),position=by('diff-position');
   let headings=[],current=-1;
@@ -221,6 +221,7 @@
     reportName='';
     if(exportSource)exportSource.textContent='';
     if(sampleIssue)sampleIssue.hidden=true;
+    if(pilot)pilot.hidden=true;
     current=-1;
     headings=[];
     if(jump){jump.hidden=true;setEntry('');range.textContent='';}
@@ -366,7 +367,11 @@
         details.hidden=false;
         if(navigation)navigation.hidden=false;
         if(actions)actions.hidden=false;
-        if(sampleIssue)sampleIssue.hidden=!demo;
+        // The public test covers two fictional samples through Jan 5 KST.
+        const invite=pilot && demo && (scenario==='gap'||scenario==='shift') &&
+          Date.now()<Date.parse('2027-01-06T00:00:00+09:00');
+        if(pilot)pilot.hidden=!invite;
+        if(sampleIssue)sampleIssue.hidden=!demo || !!invite;
         const count=data.counts.review;
         const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:msg('Selected files','선택 파일');
         const scope=view==='summary'?msg('Summary only','요약만'):

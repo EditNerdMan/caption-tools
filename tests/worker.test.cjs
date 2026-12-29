@@ -186,7 +186,9 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
    }
    terminate(){}
  }
+ let now=Date.parse('2027-01-05T23:59:59+09:00');
  vm.runInNewContext(fs.readFileSync('compare.js','utf8'),{Worker,TextDecoder,
+   Date:{parse:Date.parse,now:()=>now},
    inspectCaptions:require('../audit.js').inspectCaptions,
    document:{documentElement:{lang},getElementById:id=>els[id]}});
  const picker=els['diff-sample'],report=els['diff-report'];
@@ -199,7 +201,9 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
    assert.ok(html.includes('value="'+key+'"'));
    picker.value=key;await picker.onchange();
    assert.match(report.textContent,re);
-   assert.equal(els['diff-issue'].hidden,false);
+   const invite=key==='gap'||key==='shift';
+   assert.equal(els['diff-issue'].hidden,invite);
+   assert.equal(els['diff-pilot'].hidden,!invite);
    assert.match(els['diff-source'].textContent,/Fictional sample|가상 예시/);
    assert.doesNotMatch(report.textContent,/Private|Ready|Platform|gate now|출발할/);
    assert.equal(els['cmp-a'].files[0],file);
@@ -219,12 +223,18 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
  picker.value='shift';await picker.onchange();
  assert.equal(report.textContent,previous);
  assert.equal(els['diff-issue'].hidden,true);
+ assert.equal(els['diff-pilot'].hidden,true);
  assert.match(els['diff-source'].textContent,/Selected files · Review only|선택 파일 · 검토 대상만/);
  els['cmp-reset'].onclick();
  assert.equal(els['diff-source'].textContent,'');
  assert.equal(els['diff-issue'].hidden,true);
+ assert.equal(els['diff-pilot'].hidden,true);
  assert.equal(picker.value,'gap');
  assert.match(els['diff-hint'].textContent,/120/);
+ now+=1000;
+ await els['diff-example'].onclick();
+ assert.equal(els['diff-pilot'].hidden,true);
+ assert.equal(els['diff-issue'].hidden,false);
 });
 
 for (const lang of ['en','ko']) test(lang+' public sample links allow only one known scenario',async()=>{
@@ -296,5 +306,18 @@ test('large cuts with zero flagged ranges still prompt an audio spot check',()=>
    assert.equal(result.counts.review,0);
    assert.match(result.text,language==='en'?/Large edit possible/:/대규모 편집 가능성/);
    assert.doesNotMatch(result.text,/Fictional/);
+ }
+});
+
+test('both pilot links go directly to issue 2 without sample or referrer data',()=>{
+ for(const file of ['check.html','check-en.html']){
+   const html=fs.readFileSync(file,'utf8');
+   const block=html.match(/<p id="diff-pilot" hidden>([\s\S]*?)<\/p>/)[1];
+   assert.equal(block.match(/href="([^"]+)"/)[1],'https://github.com/EditNerdMan/premiere-caption-check/issues/2');
+   assert.match(block,/referrerpolicy="no-referrer"/);
+   assert.match(block,/rel="noopener noreferrer"/);
+   assert.match(block,/aria-describedby="diff-pilot-privacy"/);
+   assert.match(block,/<small id="diff-pilot-privacy">/);
+   assert.match(block,/personal details|개인정보/);
  }
 });
