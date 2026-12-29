@@ -136,18 +136,245 @@
     const key=en?'Entry · Stage · Status · Before → After (SRT)':'항목 · 단계 · 상태 · 수정 전 → 수정 후 (SRT)';
     return ['Caption Review · '+title+' · '+scope+' · '+lines.length,key,...lines].join('\n')+'\n';
   }
-  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff}; return; }
+  // Keep the loaded text separate. Only rebuild fields the editor selects.
+  function repairPlan(source,requests=[]) {
+    if(!source.trim()||source.length>2000000||/[\0\uFFFD]/.test(source)||
+       new TextEncoder().encode(source).length>2000000)throw Error('size');
+    const lines=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+    const rows=[];
+    const empty=line=>/^[ \t]*$/.test(line);
+    let i=0;
+    const stamp='(\\d{1,3}:[0-5]\\d:[0-5]\\d[.,]\\d{1,3})';
+    const pattern=new RegExp('^'+stamp+'[ \\t]*-->[ \\t]*'+stamp+'$');
+    const normalize=t=>{
+      const [whole,part]=t.split(/[.,]/);
+      return whole.padStart(8,'0')+','+part.padEnd(3,'0');
+    };
+    while(i<lines.length && empty(lines[i]))i++;
+    const prefix=lines.slice(0,i);
+    while(i<lines.length) {
+      const n=rows.length+1;
+      if(n>10000)throw Error('size');
+      const number=/^\d+$/.test(lines[i].trim())?lines[i++]:null;
+      const timing=lines[i++]||'';
+      const match=pattern.exec(timing.trim());
+      if(!match)throw Error(String(n));
+      const a=normalize(match[1]),b=normalize(match[2]);
+      const start=milliseconds(a),end=milliseconds(b);
+      const text=[],separator=[];
+      while(i<lines.length&&!empty(lines[i]))text.push(lines[i++]);
+      if(end<=start||!text.length||text.some(line=>/-->/.test(line)))throw Error(String(n));
+      while(i<lines.length&&empty(lines[i]))separator.push(lines[i++]);
+      rows.push({n,number,timing,a,b,start,end,text,separator,changes:[],selected:new Set()});
+    }
+    if(!rows.length)throw Error('size');
+    const ordered=rows.every((r,j)=>!j||r.start>rows[j-1].start);
+    const ranges=requests.map(r=>[milliseconds(r.start),milliseconds(r.end)]).sort((a,b)=>a[0]-b[0]);
+    let cursor=0,maxEnd=-1;
+    for(const r of (ordered?rows:rows.slice().sort((a,b)=>a.start-b.start))){
+      while(cursor<ranges.length&&ranges[cursor][0]<=r.start)maxEnd=Math.max(maxEnd,ranges[cursor++][1]);
+      r.requested=r.end<=maxEnd;
+    }
+    for(const [j,r] of rows.entries()){
+      const offer=(k,auto=false)=>{r.changes.push(k);if(auto)r.selected.add(k);};
+      if(r.number!==String(r.n))offer('number',true);
+      if(r.timing!==r.a+' --> '+r.b)offer('format',true);
+      const cleaned=r.text.map(line=>line.replace(/[ \t]+/g,' ').trim());
+      if(cleaned.some((line,k)=>line!==r.text[k]&&!/[<>{}]/.test(r.text[k]))||
+        (j+1<rows.length&&r.separator.length>1))offer('space');
+      const next=rows[j+1];
+      if(!ordered||!next)continue;
+      if(r.end>next.start&&next.start-r.start>=500){
+        r.newEnd=next.start;
+        offer('trim');
+      }else if(r.end-r.start<1000&&r.end<next.start){
+        r.newEnd=Math.min(r.start+1000,next.start);
+        offer('extend');
+      }
+    }
+    return {prefix,rows,ordered};
+  }
+  function cueLines(r,original=false) {
+    const has=k=>!original&&r.selected.has(k);
+    const id=has('number')?String(r.n):r.number;
+    const end=has('trim')||has('extend')?clock(r.newEnd).replace('.',','):r.b;
+    const timing=has('format')?r.a+' --> '+end:
+      end===r.b?r.timing:r.timing.replace(/(-->[ \t]*)[\d:,.]+/,'$1'+end);
+    const text=has('space')?r.text.map(line=>/[<>{}]/.test(line)?line:line.replace(/[ \t]+/g,' ').trim()):r.text;
+    return [...(id===null?[]:[id]),timing,...text];
+  }
+  function renderRepair(plan) {
+    const lines=plan.prefix.slice();
+    for(const r of plan.rows){
+      for(const line of cueLines(r))lines.push(line);
+      if(r.selected.has('space')&&r.n<plan.rows.length&&r.separator.length>1)lines.push('');
+      else for(const line of r.separator)lines.push(line);
+    }
+    return lines.join('\n');
+  }
+  if (typeof module === 'object') { module.exports = {compare, read, entries, entryIndex, layout, hit, parseTime, viewport, matches, advance, density, reviewKey, decodeReview, handoff, repairPlan, renderRepair}; return; }
   const by = id => document.getElementById(id);
   const en = document.documentElement.lang === 'en';
   const msg = (a,b) => en ? a : b;
+  const repairEl=id=>by('fix-'+id);
+  const repairNames={
+    number:msg('Renumber','번호 정렬'),format:msg('Time format','시간 표기'),
+    space:msg('Whitespace','공백·빈 줄'),trim:msg('Shorten overlap','겹침 단축'),extend:msg('Extend duration','노출 연장')
+  };
+  let plan=null;
+  function clearRepair() {
+    plan=null;
+    if(!repairEl('body'))return;
+    repairEl('body').hidden=true;
+    repairEl('list').textContent=repairEl('message').textContent=repairEl('summary').textContent='';
+  }
+  function refreshRepair() {
+    let selected=0,affected=0;
+    for(const r of plan.rows)if(r.selected.size){selected+=r.selected.size;affected++;}
+    repairEl('summary').textContent=msg(affected+' / '+plan.rows.length+' cues · '+selected+' edits selected',
+      '자막 '+plan.rows.length+'개 중 '+affected+'개 · 수정 '+selected+'건 선택');
+    repairEl('srt').disabled=repairEl('log').disabled=!selected;
+    repairEl('message').textContent='';
+  }
+  function repairPage() {
+    const list=repairEl('list'),page=plan.page;
+    list.textContent='';
+    const total=plan.filtered.length;
+    repairEl('prev').disabled=!page;
+    repairEl('next').disabled=page+20>=total;
+    repairEl('page').textContent=total?(page+1)+'–'+Math.min(page+20,total)+' / '+total:msg('Nothing to show','해당 항목 없음');
+    for(const r of plan.filtered.slice(page,page+20)) {
+      const box=document.createElement('div'),title=document.createElement('strong');
+      box.className='fix-row';
+      title.textContent='#'+r.n+(r.requested?msg(' · Needs changes',' · 수정 필요'):'');
+      box.append(title,document.createElement('br'));
+      const pair=document.createElement('div'),before=document.createElement('pre'),after=document.createElement('pre');
+      pair.className='fix-pair';
+      const preview=()=>{
+        const separator=r.n<plan.rows.length&&r.separator.length>1;
+        const tail=original=>separator?'\n'+msg('Blank lines ','구분 빈 줄 ')+
+          (original||!r.selected.has('space')?r.separator.length:1):'';
+        before.textContent=msg('Before','수정 전')+'\n'+cueLines(r,true).join('\n')+tail(true);
+        after.textContent=msg('After','수정 후')+'\n'+cueLines(r).join('\n')+tail(false);
+      };
+      for(const k of r.changes) {
+        const label=document.createElement('label'),input=document.createElement('input');
+        input.type='checkbox';
+        input.checked=r.selected.has(k);
+        input.dataset.kind=k;
+        input.onchange=()=>{
+          if(input.checked)r.selected.add(k);
+          else r.selected.delete(k);
+          preview();
+          refreshRepair();
+        };
+        label.append(input,repairNames[k]);
+        box.append(label);
+      }
+      if(!r.changes.length)box.append(msg('Manual edit needed','직접 편집 필요'));
+      preview();
+      pair.append(before,after);
+      box.append(pair);
+      list.append(box);
+    }
+    refreshRepair();
+  }
+  function filterRepair() {
+    const key=repairEl('filter').value;
+    plan.page=0;
+    plan.filtered=plan.rows.filter(r=>key==='all'?r.changes.length||r.requested:
+      key==='request'?r.requested:r.changes.includes(key));
+    repairPage();
+  }
+  function startRepair(source,kind,requests=[]) {
+    clearRepair();
+    try {
+      plan=repairPlan(source,requests);
+    } catch(error) {
+      repairEl('message').textContent=/^\d+$/.test(error.message)?
+        msg('Check timing, cue boundaries and text at #','시각·자막 구분·문안을 확인하세요. #')+error.message:
+        msg('Choose a UTF-8 SRT up to 2 MB and 10,000 cues.','2MB, 1만 구간 이하의 UTF-8 SRT를 선택하세요.');
+      return;
+    }
+    plan.kind=kind;
+    const origin=kind==='sample'?msg('Fictional repair sample','가상 복구 예시'):
+      kind==='review'?msg('Caption Review · revision / final','Caption Review · 수정본 또는 최종본'):msg('Current SRT input','현재 입력한 SRT');
+    repairEl('origin').textContent=origin+(plan.ordered?'':msg(' · Unordered or simultaneous starts. Timing edits disabled.',
+      ' · 시작 시각 역전 또는 중복으로 시간 조정 제안을 껐습니다.'))+
+      (kind==='review'?msg(' · Requests match final-stage time ranges only. Other stages and deletions require manual checks.',
+        ' · 마지막 단계 수정 요청의 수정 후 시간 범위만 연결합니다. 이전 단계와 삭제된 구간은 직접 확인하세요.'):'');
+    repairEl('body').hidden=false;
+    repairEl('filter').value=requests.length?'request':'all';
+    if(kind==='review')for(const r of plan.rows)if(!r.requested)r.selected.clear();
+    filterRepair();
+  }
+  function downloadRepair(log) {
+    const message=repairEl('message');
+    try {
+      const text=renderRepair(plan);
+      if(new TextEncoder().encode(text).length>2000000)throw Error();
+      const speed=Number(by('limit').value);
+      const rows=check(text,speed);
+      const bad=rows.find(r=>r.start===undefined);
+      if(bad||rows.length!==plan.rows.length){
+        message.textContent=msg('Select time formatting or check cue #','시간 표기를 선택하거나 해당 자막을 확인하세요. #')+(bad?.n||1);
+        return;
+      }
+      const flags=rows.filter(r=>r.flags.length).length;
+      const result=msg('Cues still flagged · ','수정 후 확인 필요 구간 · ')+flags;
+      const warnings=rows.filter(r=>r.flags.length).map(r=>'#'+r.n+' '+r.flags.join(', '));
+      const lines=['Caption Repair · '+plan.kind,result];
+      for(const r of plan.rows)if(r.selected.size) {
+        let line='#'+r.n+' · '+r.changes.filter(k=>r.selected.has(k)).map(k=>repairNames[k]).join(' · ');
+        if(r.selected.has('trim')||r.selected.has('extend'))line+=' · '+r.b+' → '+clock(r.newEnd).replace('.',',');
+        lines.push(line);
+      }
+      if(warnings.length)lines.push('',msg('Remaining checks','남은 확인 항목'),...warnings);
+      const link=document.createElement('a');
+      const blob=new Blob([log?lines.join('\n')+'\n':text],{type:log?'text/plain;charset=utf-8':'application/x-subrip;charset=utf-8'});
+      link.download=log?'caption-repair-log.txt':'caption-repaired.srt';
+      link.href=URL.createObjectURL(blob);
+      document.body.appendChild(link);
+      try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),2000);}
+      message.textContent=result+' · '+msg('Download requested','다운로드 요청');
+    }catch{
+      message.textContent=msg('Check output size (2 MB) and reading speed (1–80).','출력 크기(2MB)와 초당 글자 수(1~80)를 확인하세요.');
+    }
+  }
+  if(repairEl('run')) {
+    repairEl('run').onclick=()=>startRepair(by('source').value,'input');
+    repairEl('sample').onclick=()=>startRepair('7\n0:00:01.0 --> 00:00:03.000\n'+msg('First  light','첫  햇살')+
+      '\n\n\n9\n00:00:02,800 --> 00:00:03,300\n'+msg('Dawn','새벽')+'\n\n3\n00:00:04,000 --> 00:00:06,000\n'+msg('New day','새로운 하루'),'sample');
+    repairEl('filter').onchange=filterRepair;
+    repairEl('prev').onclick=()=>{plan.page-=20;repairPage();};
+    repairEl('next').onclick=()=>{plan.page+=20;repairPage();};
+    for(const id of ['basic','none'])repairEl(id).onclick=()=>{
+      for(const r of plan.rows)r.selected=new Set(id==='basic'?r.changes.filter(k=>k==='number'||k==='format'):[]);
+      repairPage();
+    };
+    repairEl('srt').onclick=()=>downloadRepair(false);
+    repairEl('log').onclick=()=>downloadRepair(true);
+    if(repairEl('link'))repairEl('link').onclick=()=>{
+      if(!session)return;
+      const stage=chart.names.length===4?1:0;
+      const requests=chart.items.filter((item,i)=>item.stage===stage&&item.after&&session.latest.get(i)?.status==='fix').map(item=>item.after);
+      startRepair(session.revision,'review',requests);
+      if(plan&&!requests.length)repairEl('message').textContent=msg(
+        'No final-side change requests. Showing general suggestions with no edits selected.',
+        '최종 수정본에 연결할 요청이 없습니다. 일반 제안은 선택 해제 상태로 표시합니다.');
+      by('repair').scrollIntoView();
+    };
+  }
   // A slow file must never overwrite a newer edit, result, sample or reset.
   function bindSingleFile() {
     const file=by('file'),source=by('source'),out=by('out'),limit=by('limit');
     let revision=0;
     const runButton=by('run');
     function cancel() {
+      clearRepair();
       revision++;
       runButton.disabled=false;
+      if(repairEl('run'))repairEl('run').disabled=false;
       file.value='';
       out.textContent='';
     }
@@ -169,7 +396,9 @@
     source.oninput=cancel;
     limit.oninput=()=>{out.textContent='';};
     file.onchange=async ()=>{
+      clearRepair();
       const id=++revision,selected=file.files[0];
+      if(repairEl('run'))repairEl('run').disabled=!!selected;
       runButton.disabled=!!selected;
       if(!selected){out.textContent='';return;}
       out.textContent=msg('Reading locally…','기기에서 읽는 중…');
@@ -178,6 +407,7 @@
       catch(error) {
         if(id!==revision)return;
         runButton.disabled=false;
+        if(repairEl('run'))repairEl('run').disabled=false;
         file.value='';
         const reason={
           size:msg('Choose a file up to 2 MB.','2MB 이하 파일을 선택하세요.'),
@@ -190,6 +420,7 @@
       }
       if(id!==revision)return;
       runButton.disabled=false;
+      if(repairEl('run'))repairEl('run').disabled=false;
       source.value=text;
       inspect();
     };
@@ -249,6 +480,7 @@
   let session=null;
   const choice=rv('status'),memo=rv('note');
   function resetReview() {
+    if(plan?.kind==='review')clearRepair();
     session=null;
     if(!reviewPanel)return;
     reviewPanel.hidden=true;
@@ -298,6 +530,7 @@
     const note=memo.value;
     if((prev?.status||'pending')===status&&(prev?.note||'')===note)return;
     const entry={index:current,status,note,at:Date.now()};
+    if(plan?.kind==='review')clearRepair();
     session.latest.set(current,entry);
     session.events.push(entry);
     if(resolved(status))chart.done.add(current);
@@ -311,7 +544,7 @@
   }
   function beginReview(texts,view) {
     if(!reviewPanel||!chart||!pro)return;
-    const active=session={events:[],latest:new Map(),page:0,view,
+    const active=session={revision:texts[1],events:[],latest:new Map(),page:0,view,
       labels:Object.fromEntries(Array.from(choice.options,o=>[o.value,o.textContent]))};
     reviewPanel.hidden=false;
     rv('save').disabled=rv('load').disabled=true;
@@ -341,6 +574,7 @@
     }catch{rv('message').textContent=msg('Download unavailable','다운로드 실패');}
   }
   function restoreReview(data) {
+    if(plan?.kind==='review')clearRepair();
     session.latest=data.latest;
     session.events=data.events;
     session.pending=null;

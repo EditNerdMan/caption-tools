@@ -196,3 +196,47 @@ test('team text includes open decisions and timing but never event notes, names 
  assert.doesNotMatch(handoff(items,latest,labels,false,false),/private/);
  assert.match(handoff(items,latest,labels,false,false),/전체 변경 · 5/);
 });
+const {repairPlan,renderRepair}=require('../compare.js');
+test('repair normalizes known timestamp variants and indexes without touching dialogue',()=>{
+ const src='9\r\n0:00:00.1-->00:00:01.23\r\nA  B\r\nC\r\n\r\n00:00:03,000 --> 00:00:04,000\r\n다음';
+ const plan=repairPlan(src);
+ assert.equal(renderRepair(plan),'1\n00:00:00,100 --> 00:00:01,230\nA  B\nC\n\n2\n00:00:03,000 --> 00:00:04,000\n다음');
+ for(const r of plan.rows)r.selected.clear();
+ assert.equal(renderRepair(plan),src.replaceAll('\r',''));
+});
+test('space cleanup keeps intentional line breaks and markup intact',()=>{
+ const plan=repairPlan(cue.replace('Private','<i>A  B</i>\n  한  글  ')+'\n\n\n'+cue);
+ assert.ok(plan.rows[0].changes.includes('space'));
+ plan.rows[0].selected.add('space');
+ assert.ok(renderRepair(plan).includes('<i>A  B</i>\n한 글\n\n2\n'));
+ plan.rows[1].selected.delete('number');
+ assert.ok(renderRepair(plan).includes('<i>A  B</i>\n한 글\n\n1\n'));
+ assert.equal(plan.ordered,false);
+});
+test('overlap and short duration are opt in and bounded by the next cue',()=>{
+ const plan=repairPlan(bad+'\n\n3\n00:00:02,600 --> 00:00:03,000\nEnd');
+ assert.deepEqual(plan.rows.map(r=>r.changes),[['trim'],['extend'],[]]);
+ assert.match(renderRepair(plan),/02,000/);
+ plan.rows[0].selected.add('trim');
+ assert.match(renderRepair(plan),/01,800\nPrivate/);
+ assert.match(renderRepair(plan),/02,300/);
+ plan.rows[1].selected.add('extend');
+ assert.match(renderRepair(plan),/02,600\nFirst/);
+ assert.equal(renderRepair(repairPlan(renderRepair(plan))),renderRepair(plan));
+});
+test('do not guess missing boundaries, bad time, empty text, invalid durations or very short trims',()=>{
+ for(const src of ['',cue.replace('00:00','00:61'),cue.replace('02,000','00,000'),cue.replace('Private',''),bad.replace('\n\n','\n'),cue+'\0'])
+   assert.throws(()=>repairPlan(src));
+ assert.ok(!repairPlan(bad.replace('01,800','00,200')).rows[0].changes.includes('trim'));
+ assert.ok(!repairPlan(bad.replace('01,800','00,000')).rows[0].changes.includes('trim'));
+});
+test('review requests match only fully contained final-side cues',()=>{
+ const requests=[{start:'00:00:01,800',end:'00:00:02,300'}];
+ assert.deepEqual(repairPlan(bad,requests).rows.map(r=>r.requested),[false,true]);
+});
+test('10,000 entries retain content and duration beyond 24 hours',()=>{
+ const src=Array.from({length:10000},(_,i)=>cue.replace(/^1/,String(i+1)).replaceAll('00:00:','25:00:')).join('\n\n');
+ const plan=repairPlan(src);
+ assert.equal(renderRepair(plan)===src,true);
+ assert.throws(()=>repairPlan(src+'\n\n'+cue));
+});

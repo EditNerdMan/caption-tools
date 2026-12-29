@@ -1,6 +1,22 @@
 # EditNerdMan Caption Tools
 **Broadcast editing & Premiere automation**
 
+### Caption Repair · 선택적 SRT 복구
+
+[Open Caption Repair](https://editnerdman.github.io/caption-tools/check-en.html#repair) · [한국어로 자막 복구](https://editnerdman.github.io/caption-tools/check.html#repair)
+
+Use **Try repair sample** or load a UTF-8 SRT above the panel, then choose **Find repairs**. Numbering and unambiguous time formatting are preselected. Compare each preview before selecting whitespace cleanup, overlap trimming or short-cue extension. Check the result against audio and cuts. A report lists applied edits and remaining checks without dialogue, notes or filenames. Downloads use UTF-8 with LF line endings. The original stays untouched.
+
+- Maximum 2 MB and 10,000 cues. Use plain SRT with an optional numeric index and an arrow between timestamps. Fractional seconds accept a comma or period and one to three digits. Ambiguous blocks, invalid durations and missing boundaries require manual editing.
+- Overlap trimming leaves at least 500 ms. Short cues may extend to one second or the next start, whichever comes first. Timing proposals require strictly increasing starts and a following cue. Whitespace cleanup keeps dialogue line breaks and skips markup lines.
+- From Caption Review, use **Review fixes on revision / final** to locate cues contained in final-stage “Needs changes” ranges. Earlier stages and deletions need separate review. Selections apply across pages and filters. Changing the source or review decisions can clear the current plan. Repair choices are separate from saved review JSON.
+
+**복구 예시 보기**를 누르거나 위에서 UTF-8 SRT를 불러와 **수정 제안 찾기**를 누르세요. 번호와 시간 표기만 기본 선택됩니다. 공백 정리와 시간 조정은 전후를 대조하고 선택하세요. 필터와 페이지 밖의 선택도 함께 저장됩니다. 원본은 유지되며 별도 UTF-8 SRT(LF)와 대사·메모·파일명이 없는 수정 기록을 받을 수 있습니다.
+
+최대 2MB, 1만 구간의 일반 SRT를 지원합니다. 시각 해석이 모호하거나 자막 구분이 빠진 경우 직접 수정해야 합니다. 시작 시각이 모두 증가할 때만 시간 조정을 제안합니다. 겹침 단축은 최소 500ms를 남기고 짧은 자막은 다음 시작 시각을 넘지 않는 범위에서 최대 1초 길이로 연장합니다. 마지막 자막의 길이는 유지합니다. 공백 정리는 대사 줄바꿈과 태그가 있는 줄을 유지합니다.
+
+Caption Review의 **수정본·최종본 복구 제안 보기**는 마지막 단계에서 ‘수정 필요’로 표시한 수정 후 시간 범위에 포함되는 자막을 찾습니다. 삭제된 자막과 앞 단계는 따로 확인하세요. 원본이나 검토 상태가 바뀌면 제안이 초기화될 수 있습니다. 복구 선택은 검토 JSON에 저장되지 않습니다.
+
 ### Caption Diff · 자막 변경점 분석
 
 ### Caption Review · 검토 작업 저장과 복원
