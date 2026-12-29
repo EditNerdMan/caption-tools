@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('caption-diff-worker.js','utf8');
 test('worker matches the verified Caption Diff build',()=>{
  assert.equal(require('node:crypto').createHash('sha256').update(source).digest('hex'),
-   'ab7a49544de8dc51e2593b27d201650ce9976d14b44e8de7eb7430617bbe993f');
+   '958ba53ad9058cc6d42372697f28deb47d6223175f44c45176416f6647fd1549');
 });
 for (const lang of ['ko','en']) test(lang+' detailed report, review filter, reset and stale messages',async()=>{
  const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8');
@@ -197,7 +197,7 @@ for(const lang of ['ko','en'])test(lang+' scenarios preserve selected files and 
  await els['diff-example'].onclick();
  for(const [key,re] of [['split',/Split 1 · Merge 1|분할 1 · 병합 1/],
    ['resegment',/Resegmented 1|재분할 1/],['duplicate',/#2, #3/],
-   ['shift',/\+100 ms \/ -200 ms/],['gap',/120 ms/]]) {
+   ['stages',/3\. (Stage 2|2단계)/],['shift',/\+100 ms \/ -200 ms/],['gap',/120 ms/]]) {
    assert.ok(html.includes('value="'+key+'"'));
    picker.value=key;await picker.onchange();
    assert.match(report.textContent,re);
@@ -320,4 +320,42 @@ test('both pilot links go directly to issue 2 without sample or referrer data',(
    assert.match(block,/<small id="diff-pilot-privacy">/);
    assert.match(block,/personal details|개인정보/);
  }
+});
+for(const lang of ['en','ko']) test(lang+' intermediate files invalidate stale results and keep stage labels',async()=>{
+ const html=fs.readFileSync(lang==='en'?'check-en.html':'check.html','utf8'),els={},jobs=[];
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
+   els[id]={files:[],addEventListener(){},focus(){this.focused=true}};
+ class Worker {
+   constructor(){jobs.push(this)}
+   postMessage(data){
+     const self={postMessage:msg=>this.reply=()=>this.onmessage({data:msg})};
+     vm.runInNewContext(source,{self,TextEncoder});
+     self.onmessage({data});
+   }
+   terminate(){}
+ }
+ vm.runInNewContext(fs.readFileSync('compare.js','utf8'),{Worker,TextDecoder,
+   inspectCaptions:require('../audit.js').inspectCaptions,
+   document:{documentElement:{lang},getElementById:id=>els[id]}});
+ const middle=els['diff-middle'],report=els['diff-report'],run=els['diff-run'].onclick;
+ const good=new Blob(['00:00:00,000 --> 00:00:01,000\nPrivate']);
+ els['cmp-a'].files=els['cmp-b'].files=middle.files=[good];
+ middle.onchange();await run();
+ middle.files=[new Blob(['Private'])];middle.onchange();jobs[0].reply();
+ assert.equal(report.hidden,true);
+ await run();jobs[1].reply();
+ assert.equal(els['diff-fix'].href,'#diff-middle');
+ assert.match(els['diff-status'].textContent,/Intermediate|중간본/);
+ middle.files=[good];middle.onchange();await run();
+ jobs[2].onmessage({data:{ok:true,counts:{review:0},text:'Stale'}});
+ assert.equal(report.hidden,true);
+ await run();jobs[3].reply();
+ assert.match(report.textContent,/Intermediate → Final|중간본 → 최종본/);
+ assert.match(els['diff-source'].textContent,/Three files|파일 3개/);
+ assert.doesNotMatch(report.textContent,/Private/);
+ els['diff-remove'].onclick();
+ assert.equal(middle.value,'');
+ assert.equal(middle.focused,true);
+ assert.equal(report.hidden,true);
+ assert.equal(els['cmp-a'].files[0],good);
 });

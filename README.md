@@ -3,6 +3,10 @@
 
 ### Caption Diff · 자막 변경점 분석
 
+[Try three versions](https://editnerdman.github.io/caption-tools/check-en.html?sample=stages#diff) to see a 120 ms gap appear in the first edit and disappear in the second.
+
+[세 버전 비교 실습](https://editnerdman.github.io/caption-tools/check.html?sample=stages#diff)에서 1단계에 생긴 120ms 공백이 2단계에서 어떻게 없어지는지 확인하세요.
+
 [Inspect SRT edits in English](https://editnerdman.github.io/caption-tools/check-en.html#diff) · [한국어로 변경점 분석](https://editnerdman.github.io/caption-tools/check.html#diff)
 
 Choose **Try a sample** to find a 120 ms gap and a merge. For your own edits, choose **Go to file selection**, select two UTF-8 SRT files (up to 2 MB and 10,000 cues each), then **Analyze selected files**. Select **Show review ranges only** to inspect uncertain matches. Choose **Summary without cue numbers or times** to copy or save just counts and review reasons. All views omit dialogue and filenames.

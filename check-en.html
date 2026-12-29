@@ -12,6 +12,8 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 .compare-links{gap:0 20px}.compare-links a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}.compare-links a:focus-visible{outline:3px solid #214edb;outline-offset:3px}
 #diff .diff-samples{margin-bottom:0;gap:8px}#diff-sample{border:1px solid #526762;color:#163a39;background:white;border-radius:8px;font:inherit;padding:8px;max-width:100%;min-width:0;min-height:44px}#diff-hint{font-size:.94rem;color:#344a53;margin:6px 0 14px}
 #diff-share-status:empty{display:none}#diff-share-status{overflow-wrap:anywhere;user-select:all}
+#diff .stage-input{margin:10px 0;padding:10px 14px;border:1px solid #8da49f;border-radius:12px;background:#f8fbfa}
+#diff .stage-input label{min-height:0}#diff .stage-input small{margin:2px 0 8px}#diff-remove{margin-top:8px}#diff-remove[hidden]{display:none}
 </style></head><body>
 <nav><a href="en.html" id="home">← EditNerdMan</a><a id="lang" href="check.html">한국어</a></nav>
 <h1 id="heading">Free SRT subtitle checker</h1><p id="intro">Check UTF-8 SRT subtitles for overlapping timestamps, missing text and reading speed. Files stay in your browser. No sign-in or upload required.</p>
@@ -37,6 +39,12 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <h3 id="diff-title">Caption Diff · Inspect changes</h3>
 <p>Use the two files above to find edits, splits and merges. Reports omit dialogue and file names.</p>
 <a class="diff-jump" href="#cmp-a">Go to file selection</a>
+<section class="stage-input">
+<label for="diff-middle">Intermediate SRT (optional)</label>
+<small id="diff-middle-help">Select an original and a final revision above. Add an intermediate version to compare both editing stages separately.</small>
+<input type="file" disabled id="diff-middle" accept=".srt,text/plain" aria-describedby="diff-middle-help">
+<button type="button" id="diff-remove" hidden>Remove intermediate</button>
+</section>
 <fieldset><legend>Report contents</legend>
 <label><input type="radio" name="diff-view" id="diff-all" aria-controls="diff-report" checked> All changes</label>
 <label><input type="radio" name="diff-view" id="diff-only" aria-controls="diff-report"> Show review ranges only</label>
@@ -51,6 +59,7 @@ body{margin:5vw auto;width:min(92%,900px);background:#f7f6f1;font:16px/1.65 syst
 <option value="split">Split and merge</option>
 <option value="resegment">Redistributed words</option>
 <option value="duplicate">Identical copies</option>
+<option value="stages">Three versions · gap fixed</option>
 <option value="shift">Export shift and trim</option>
 </select>
 <button type="button" id="diff-share">Copy sample link</button>
@@ -110,10 +119,10 @@ const el=id=>document.getElementById(id),english=true;
 el('lang').onclick=e=>{
  e.preventDefault();
  const edited=el('source').value && el('source').value!==englishSample;
- const selected=['file','cmp-a','cmp-b'].some(id=>el(id).files.length);
+ const selected=['file','cmp-a','cmp-b','diff-middle'].some(id=>el(id).files.length);
  if((edited||selected)&&!confirm(english?'Switch languages and clear selected files and input?':'선택한 파일과 입력 내용을 비우고 언어를 바꿀까요?'))return;
  const hash=location.hash;
- const section=['#diff','#diff-report','#diff-copy'].includes(hash)?'#diff':
+ const section=['#diff','#diff-middle','#diff-report','#diff-copy'].includes(hash)?'#diff':
    ['#compare','#cmp-a','#cmp-b'].includes(hash)?'#compare':'';
  const sample=el('diff-sample').dataset.scenario;
  const destination=sample?'?sample='+encodeURIComponent(sample)+'#diff':section;

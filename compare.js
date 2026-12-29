@@ -108,7 +108,22 @@
   const inputs = [by('cmp-a'),by('cmp-b')];
   const result = by('cmp-report'), copy = by('cmp-copy'), status = by('cmp-status');
   const countFix=by('cmp-fix'),limit=by('limit');
+  const middle=by('diff-middle'),removeMiddle=by('diff-remove');
   let generation = 0;
+  function updateMiddle() {
+    if(removeMiddle)removeMiddle.hidden=!middle?.files?.length;
+  }
+  if(middle) {
+    middle.disabled=false;
+    middle.onchange=()=>{clear();updateMiddle();};
+  }
+  if(removeMiddle)removeMiddle.onclick=()=>{
+    middle.value='';
+    updateMiddle();
+    clear();
+    middle.focus();
+  };
+  updateMiddle();
   function clear() {
     generation++;
     clearShare();
@@ -229,6 +244,8 @@
     if(actions){actions.hidden=true;feedback.textContent='';}
     if(navigation)navigation.hidden=true;
     if(fix)fix.hidden=true;
+    middle?.removeAttribute?.('aria-invalid');
+    middle?.setAttribute?.('aria-describedby','diff-middle-help');
     for(const input of inputs) {
       input.removeAttribute?.('aria-invalid');
       input.setAttribute?.('aria-describedby','cmp-help');
@@ -253,6 +270,13 @@
     shift:{label:msg("Export shift and trim","전체 이동과 길이 변경"),
       hint:msg("After a 30-second export shift, cue 4 starts 100 ms late and ends 200 ms early.","전체가 30초 이동했습니다. 4번은 예상보다 100ms 늦게 시작하고 200ms 일찍 끝납니다."),
       pair:["1\n00:00:00,000 --> 00:00:01,000\nFirst bell\n\n2\n00:00:02,000 --> 00:00:03,000\nYes\n\n3\n00:00:04,000 --> 00:00:05,000\nAll aboard\n\n4\n00:00:06,000 --> 00:00:07,000\nPlatform two\n\n5\n00:00:10,000 --> 00:00:11,000\nYes\n\n6\n00:00:12,000 --> 00:00:13,000\nDoors closing\n", "1\n00:00:30,000 --> 00:00:31,000\nFirst bell\n\n2\n00:00:32,000 --> 00:00:33,000\nYes\n\n3\n00:00:34,000 --> 00:00:35,000\nAll aboard\n\n4\n00:00:36,100 --> 00:00:36,500\nPlatform\n\n5\n00:00:36,500 --> 00:00:36,800\ntwo\n\n6\n00:00:40,000 --> 00:00:41,000\nYes\n\n7\n00:00:42,000 --> 00:00:43,000\nDoors closing\n"]},
+  };
+  samples.stages={
+    label:msg('Three versions','세 버전 비교'),
+    hint:msg('Stage 1 introduces a 120 ms gap. Stage 2 closes it by moving cue 2 earlier.',
+      '1단계에서 120ms 공백이 생기고 2단계에서 2번 자막의 시작을 앞당겨 공백을 없앱니다.'),
+    // Order matches the two main file inputs followed by the optional intermediate.
+    pair:[samples.gap.pair[0],samples.split.pair[1],samples.gap.pair[1]]
   };
   const picker=by('diff-sample'),hint=by('diff-hint');
   const share=by('diff-share'),shareStatus=by('diff-share-status');
@@ -289,7 +313,9 @@
   };
   function inputError(index,code,cue,counts=false) {
     stopDetails();
-    const side=index===0?msg('Original','원본'):msg('Revision','수정본');
+    const input=index===2?middle:inputs[index];
+    const side=index===2?msg('Intermediate','중간본'):index===0?msg('Original','원본'):
+      !counts && middle?.files?.length?msg('Final','최종본'):msg('Revision','수정본');
     const reasons={
       missing:msg('Choose a file.','파일을 선택하세요.'),
       size:msg('Choose a file up to 2 MB.','2MB 이하 파일을 선택하세요.'),
@@ -302,10 +328,10 @@
     const output=counts?status:note,link=counts?countFix:fix;
     output.textContent=side+(cue?' #'+cue:'')+' · '+(reasons[code]||
       msg('Could not read this file. Reselect it.','파일을 읽지 못했습니다. 다시 선택하세요.'));
-    inputs[index].setAttribute?.('aria-invalid','true');
-    inputs[index].setAttribute?.('aria-describedby',counts?'cmp-help cmp-status':'cmp-help diff-status');
+    input.setAttribute?.('aria-invalid','true');
+    input.setAttribute?.('aria-describedby',index===2?'diff-middle-help diff-status':counts?'cmp-help cmp-status':'cmp-help diff-status');
     if(link){
-      link.href=index===0?'#cmp-a':'#cmp-b';
+      link.href=index===2?'#diff-middle':index===0?'#cmp-a':'#cmp-b';
       link.textContent=msg('Choose file · ', '파일 선택 · ')+side;
       link.hidden=false;
     }
@@ -315,6 +341,7 @@
     const id=generation;
     rememberSample(demo);
     const files=inputs.map(input=>input.files[0]);
+    if(!demo && middle?.files?.[0])files.push(middle.files[0]);
     const missing=files.findIndex(f=>!f);
     if(!demo && missing!==-1)return inputError(missing,'missing');
     activeDemo=demo;
@@ -334,7 +361,8 @@
       if(id!==generation)return;
     }
     try {
-      const [before,after]=texts;
+      const [before,after,intermediate]=texts;
+      const staged=intermediate!==undefined;
       const job=worker=new Worker('caption-diff-worker.js');
       job.onerror=job.onmessageerror=()=>{if(job===worker)fail();};
       job.onmessage=({data})=>{
@@ -351,6 +379,8 @@
           }
           return fail();
         }
+        // Fail closed if an older cached worker ignored the intermediate file.
+        if(staged && data.stages?.length!==2)return fail();
         stopDetails();
         activeDemo=demo;
         details.textContent=data.text;
@@ -372,17 +402,19 @@
           Date.now()<Date.parse('2027-01-06T00:00:00+09:00');
         if(pilot)pilot.hidden=!invite;
         if(sampleIssue)sampleIssue.hidden=!demo || !!invite;
-        const count=data.counts.review;
-        const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:msg('Selected files','선택 파일');
+        const count=data.counts?.review;
+        const source=demo?msg('Fictional sample','가상 예시')+' · '+samples[scenario].label:
+          staged?msg('Three files · two stages','파일 3개 · 단계별 비교'):msg('Selected files','선택 파일');
         const scope=view==='summary'?msg('Summary only','요약만'):
           view==='review'?msg('Review only','검토 대상만'):msg('All changes','전체 변경');
         if(exportSource)exportSource.textContent=source+' · '+scope;
-        const tag=demo?(scenario==='gap'?'sample':'sample-'+scenario):'files';
+        const tag=demo?(scenario==='gap'?'sample':'sample-'+scenario):staged?'stages':'files';
         reportName=['caption-diff',en?'en':'ko',tag,view].join('-')+'.txt';
-        const summary=msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
+        const summary=staged?data.stages.map((c,i)=>msg('Stage '+(i+1)+' review ranges: '+c.review,
+          (i+1)+'단계 검토 구간 '+c.review+'건')).join(' · '):msg(count===1?'1 range needs review':count+' ranges need review','검토 구간 '+count+'건');
         note.textContent=[msg('Analysis complete','분석 완료'),source,scope,summary].join(' · ');
       };
-      job.postMessage({before,after,language:en?'en':'ko',view});
+      job.postMessage({before,after,...(staged?{intermediate}:{}),language:en?'en':'ko',view});
     } catch { fail(); }
   }
   by('diff-run').onclick=()=>analyze(false);
@@ -456,6 +488,7 @@
     for(const input of views)input.checked=input===by('diff-all');
     if(picker){picker.value='gap';hint.textContent=samples.gap.hint;}
     for (const input of inputs) input.value = '';
+    if(middle){middle.value='';updateMiddle();}
   };
   by('cmp-example').onclick = () => {
     clear();
